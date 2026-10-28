@@ -1,15 +1,34 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 
+import { AuthField } from '../components/AuthField';
+import { GoogleLoginButton } from '../components/GoogleLoginButton';
+import { PrimaryButton } from '../components/PrimaryButton';
+
+// Monta os campos e botões do login. A autenticação será conectada depois.
 export default function LoginScreen() {
   return (
-    <View style={styles.container}>
-      <Text>Login</Text>
+    <View>
+      {/* Usa teclado de email, sem maiúsculas automáticas ou corretor. */}
+      <AuthField
+        label="EMAIL"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+      />
+
+      {/* secureTextEntry esconde os caracteres digitados. */}
+      <AuthField
+        label="SENHA"
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="current-password"
+      />
+
+      <PrimaryButton label="Entrar" />
+
+      <GoogleLoginButton />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});

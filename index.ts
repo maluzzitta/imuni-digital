@@ -2,7 +2,6 @@ import { registerRootComponent } from 'expo';
 
 import App from './App';
 
-// registerRootComponent calls AppRegistry.registerComponent('main', () => App);
-// It also ensures that whether you load the app in Expo Go or in a native build,
-// the environment is set up appropriately
+// Registra App como componente inicial e prepara sua execução no Expo Go
+// ou em uma versão instalada do aplicativo.
 registerRootComponent(App);
