@@ -1,4 +1,4 @@
-# Imuni Digital
+# ImuniDigital
 
 Aplicativo mobile do TCC, desenvolvido com React Native, Expo e TypeScript.
 
