@@ -88,7 +88,10 @@ export default function AuthScreen() {
               </View>
 
               <View style={mode !== 'cadastro' && styles.hidden}>
-                <CadastroScreen onRegistrarVacinas={abrirRegistro} />
+                <CadastroScreen 
+                  onRegistrarVacinas={abrirRegistro} 
+                  onCadastroSucesso={() => changeMode('login')} 
+                />
               </View>
             </View>
           </ScrollView>
