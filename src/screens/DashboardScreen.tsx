@@ -10,6 +10,7 @@ import { NextVaccineCard } from '../components/NextVaccineCard';
 
 type Props = {
   onRegistrarVacinas: () => void;
+  onAbrirPerfil: () => void;
   mostrarConviteRegistro?: boolean;
 };
 
@@ -31,8 +32,9 @@ const dependentesExemplo = [
 ];
 
 export default function DashboardScreen({
-  onRegistrarVacinas,
-  mostrarConviteRegistro = true,
+    onRegistrarVacinas,
+    onAbrirPerfil,
+    mostrarConviteRegistro = true,
 }: Props) {
     return (
         <SafeAreaProvider>
@@ -166,7 +168,14 @@ export default function DashboardScreen({
                 </View>
             </ScrollView >
             <SafeAreaView edges={['bottom']} style={styles.bottomArea}>
-                <BottomBar activeTab="inicio" />
+                <BottomBar 
+                    activeTab="inicio"
+                    onNavigate={tab => {
+                        if (tab === 'perfil') {
+                            onAbrirPerfil();
+                        }
+                    }} 
+                />
             </SafeAreaView>
         </SafeAreaView >
         </SafeAreaProvider>

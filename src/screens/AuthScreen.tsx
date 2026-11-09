@@ -16,11 +16,13 @@ import LoginScreen from './LoginScreen';
 import CadastroScreen from './CadastroScreen';
 import RegistroScreen from './RegistroScreen';
 import DashboardScreen from './DashboardScreen';
+import ProfileScreen from './ProfileScreen';
 
 export default function AuthScreen() {
   const [mode, setMode] = useState<AuthMode>('login');
   const [registroAberto, setRegistroAberto] = useState(false);
   const [dashboardAberto, setDashboardAberto] = useState(false);
+  const [perfilAberto, setPerfilAberto] = useState(false);
 
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
@@ -56,10 +58,21 @@ export default function AuthScreen() {
     setRegistroAberto(true);
   }
 
+  function abrirPerfil() {
+      setDashboardAberto(false);
+      setPerfilAberto(true);
+  }
+
+  function voltarDoPerfil() {
+      setPerfilAberto(false);
+      setDashboardAberto(true);
+  }
+
   if (dashboardAberto) {
     return (
       <DashboardScreen
         onRegistrarVacinas={registrarPeloDashboard}
+        onAbrirPerfil={abrirPerfil}
       />
     );
   }
@@ -71,6 +84,10 @@ export default function AuthScreen() {
         onCadastrar={abrirDashboard}
       />
     );
+  }
+
+  if (perfilAberto) {
+      return <ProfileScreen onInicio={voltarDoPerfil} />;
   }
 
   return (
