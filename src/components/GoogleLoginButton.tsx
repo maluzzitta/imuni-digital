@@ -6,8 +6,6 @@ type Props = {
   onPress?: () => void;
 };
 
-// Exibe o separador e o botão Google. O login real será ligado pelo onPress.
-// O ponto de interrogação torna a ação opcional; sem ela, o botão fica inativo.
 export function GoogleLoginButton({ onPress }: Props) {
   return (
     <View style={styles.container}>
@@ -33,7 +31,6 @@ export function GoogleLoginButton({ onPress }: Props) {
   );
 }
 
-// Estilos do separador, do botão e do efeito de toque.
 const styles = StyleSheet.create({
   container: {
     marginTop: 24,

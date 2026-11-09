@@ -78,49 +78,56 @@ export function BottomBar({ activeTab, onNavigate }: Props) {
 }
 
 const styles = StyleSheet.create({
-  background: {
-    backgroundColor: colors.white,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
+    background: {
+        paddingHorizontal: 8,
+        paddingTop: 8,
+        paddingBottom: 8,
+    },
 
-  bar: {
-    flexDirection: 'row',
-    width: '100%',
-    maxWidth: 480,
-    alignSelf: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 10,
-  },
+    bar: {
+        flexDirection: 'row',
+        width: '100%',
+        maxWidth: 480,
+        alignSelf: 'center',
+        paddingHorizontal: 8,
+        paddingVertical: 10,
+        backgroundColor: colors.white,
+        borderRadius: 44,
+        shadowColor: '#1E293B',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 12,
+        elevation: 4,
+    },
 
-  item: {
-    flex: 1,
-    minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
+    item: {
+        flex: 1,
+        minHeight: 52,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+    },
 
-  iconContainer: {
-    width: 36,
-    height: 30,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+    iconContainer: {
+        width: 36,
+        height: 30,
+        borderRadius: 13,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
 
-  highlight: {
-    backgroundColor: colors.mint,
-  },
+    highlight: {
+        backgroundColor: colors.mint,
+    },
 
-  label: {
-    color: colors.muted,
-    fontSize: 10,
-    textAlign: 'center',
-  },
+    label: {
+        color: colors.muted,
+        fontSize: 10,
+        textAlign: 'center',
+    },
 
-  selectedLabel: {
-    color: colors.text,
-    fontWeight: '700',
-  },
+    selectedLabel: {
+        color: colors.text,
+        fontWeight: '700',
+    },
 });

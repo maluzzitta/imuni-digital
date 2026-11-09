@@ -37,6 +37,7 @@ export default function DashboardScreen({
     return (
         <SafeAreaProvider>
         <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+            <View pointerEvents="none" style={styles.dashboardBackground}/>
             <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
                 <View style={styles.header}>
                     <View style={styles.headerCircle}>
@@ -75,19 +76,25 @@ export default function DashboardScreen({
                 </View>
                 
             {mostrarConviteRegistro && (
-                <Pressable
-                    onPress={onRegistrarVacinas}
-                    accessibilityRole="button"
+                <Pressable onPress={onRegistrarVacinas} accessibilityRole="button"
                     style={({ pressed }) => [
-                        styles.registerCard,
+                        styles.vaccineRegisterCard,
                         pressed && styles.pressed,
-                    ]}>
+                    ]}
+                >
                     <View style={styles.registerTextContainer}>
-                        <Text style={styles.registerTitle}> Adicione seus registros </Text>
-                        <Text style={styles.registerDescription}> Registre suas vacinas </Text>
+                        <Text style={styles.vaccineRegisterTitle}>
+                            Adicione seus registros
+                        </Text>
+
+                        <Text style={styles.vaccineRegisterDescription}>
+                            Registre suas vacinas
+                        </Text>
                     </View>
 
-                    <ArrowRight size={22} color={colors.text} />
+                    <View style={styles.registerArrow}>
+                        <ArrowRight size={22} color="#8C3535" />
+                    </View>
                 </Pressable>
             )}
 
@@ -210,7 +217,20 @@ const styles = StyleSheet.create({
 
     container: {
         flex: 1,
-        backgroundColor: '#DCEFE5',
+        backgroundColor: '#FFFFFF',
+    },
+
+    dashboardBackground: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        backgroundColor: '#FFFFFF',
+        backgroundImage: [
+            'radial-gradient(ellipse at 0% 0%, #dff3d7 15%, #99d5be00 75%)',
+            'radial-gradient(ellipse at 100% 100%, #dff3d7 15%, #99d5be00 75%)',
+        ].join(', '),
     },
 
     content:{
@@ -305,7 +325,7 @@ const styles = StyleSheet.create({
         borderRadius: 18,
         borderWidth: 1,
         borderColor: colors.inactive,
-        backgroundColor: colors.white,
+        backgroundColor: colors.back,
     },
 
     registerTextContainer: {
@@ -346,35 +366,70 @@ const styles = StyleSheet.create({
     },
 
     bottomArea: {
-        backgroundColor: colors.white,
+        backgroundColor: 'transparent',
     },
 
     alertCard: {
-        minHeight: 112,
+        minHeight: 80,
         marginTop: 16,
-        padding: 16,
+        padding: 14,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        backgroundColor: colors.white,
+        backgroundColor: '#FFFFFF80',
         borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 26,
+        borderColor: colors.inactive,
+        borderRadius: 18,
     },
 
     alertIcon: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        backgroundColor: colors.mint,
+        width: 36,
+        height: 36,
+        borderRadius: 12,
+        backgroundColor: colors.inactive,
         alignItems: 'center',
         justifyContent: 'center',
     },
 
     alertTitle: {
         color: colors.ink,
-        fontSize: 16,
+        fontSize: 15,
+        fontWeight: '600',
+        marginBottom: 4,
+    },
+
+    vaccineRegisterCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+        minHeight: 100,
+        marginTop: 16,
+        padding: 18,
+        borderRadius: 22,
+        borderWidth: 1,
+        borderColor: '#E9B9B4',
+        backgroundColor: '#FBE8E5',
+    },
+
+    vaccineRegisterTitle: {
+        color: '#8C3535',
+        fontSize: 17,
         fontWeight: '700',
         marginBottom: 6,
+    },
+
+    vaccineRegisterDescription: {
+        color: '#785653',
+        fontSize: 13,
+        lineHeight: 19,
+    },
+
+    registerArrow: {
+        width: 42,
+        height: 42,
+        borderRadius: 14,
+        backgroundColor: '#FFFFFFA6',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
 })

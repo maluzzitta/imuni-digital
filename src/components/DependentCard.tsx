@@ -23,9 +23,7 @@ export function DependentCard({ name, vaccine, days, color }: Props) {
                     <Text style={styles.days}>dias</Text>
                 </View>
             </View>
-            <View style={[styles.colorStrip, { backgroundColor: color }]}>
-                <View style={styles.stripTop} />
-            </View>
+            <View style={[styles.colorStrip, { backgroundColor: color }]} />
         </View>
     );
 }
@@ -35,7 +33,7 @@ const styles = StyleSheet.create({
         width: 230,
         minHeight: 180,
         flexDirection: 'row',
-        backgroundColor: colors.white,
+        backgroundColor: colors.back,
         borderRadius: 22,
         borderWidth: 1,
         borderColor: colors.border,
@@ -87,12 +85,9 @@ const styles = StyleSheet.create({
 
     colorStrip: {
         width: 42,
-        backgroundImage:
-            'linear-gradient(to right, #00000024 0%, #00000000 35%, #FFFFFF30 100%)',
-    },
-
-    stripTop: {
-        height: 42,
-        backgroundColor: '#00000012',
+        backgroundImage: [
+            'linear-gradient(to bottom, #00000020 0%, #00000008 55%, #FFFFFF18 100%)',
+            'linear-gradient(to right, #00000028 0%, #00000000 40%, #FFFFFF30 100%)',
+        ].join(', '),
     },
 });

@@ -57,10 +57,10 @@ const styles = StyleSheet.create({
         backgroundColor: colors.mint,
 
         backgroundImage: [
-            'radial-gradient(ellipse at 20% 15%, #FAFBEDEB 0%, #FAFBED00 65%)',
-            'radial-gradient(ellipse at 75% 65%, #48B78C70 0%, #F9FBED00 65%)',
-            'radial-gradient(ellipse at 0% 100%, #78C878 0%, #78C87800 75%)',
-            'radial-gradient(ellipse at 100% 0%, #eeffe8 0%, #D9EEA300 65%)',
+            'radial-gradient(ellipse at 80% 50%, #00bf633b 0%, #00bf6303 65%)',
+            'radial-gradient(ellipse at 70% 5%, #bef3be 0%, #b8f0a200 65%)',
+            'radial-gradient(ellipse at 0% 100%, #ddf8d2 0%, #d3ffc200 75%)',
+            'radial-gradient(ellipse at 100% 0%, #eeffe8 0%, #eeffe800 65%)',
         ].join(', '),
     },
 
