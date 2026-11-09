@@ -7,18 +7,14 @@ import { SexField } from '../components/SexField';
 import { GoogleLoginButton } from '../components/GoogleLoginButton';
 import { PrimaryButton } from '../components/PrimaryButton';
 
-//função que será chamada ao tocar no botão
 type Props = {
   onRegistrarVacinas: () => void;
+  onCadastrar: () => void;
 };
 
-// Monta o formulário de cadastro. Ainda não envia os dados ao servidor.
-export default function CadastroScreen({ onRegistrarVacinas }: Props) {
-  // Guarda o texto da data para controlar a máscara enquanto a pessoa digita.
+export default function CadastroScreen({ onRegistrarVacinas, onCadastrar }: Props) {
   const [birthDate, setBirthDate] = useState('');
 
-  // Mantém até 8 números e insere as barras no formato DD/MM/AAAA.
-  // Esta máscara formata o texto; ela não verifica se a data é válida.
   function handleBirthDateChange(text: string) {
     const digits = text.replace(/\D/g, '').slice(0, 8);
 
@@ -37,6 +33,21 @@ export default function CadastroScreen({ onRegistrarVacinas }: Props) {
     textAlign: 'center',
     marginTop: 8,
     marginBottom: 12,
+  },
+
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 8,
+  },
+
+  halfButton: {
+      flex: 1,
+      width: 'auto',
+      minHeight: 48,
+      marginTop: 0,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
   },
 });
 
@@ -85,12 +96,14 @@ export default function CadastroScreen({ onRegistrarVacinas }: Props) {
 
       <Text style={styles.registrationNote}>
         Você pode adicionar seus registros de vacinas agora ou se
-        cadastrar e fazer isso depois.
+        cadastrar e registrá-las depois.
       </Text>
 
-      <PrimaryButton label="Registrar vacinas" onPress={onRegistrarVacinas} />  
-      <PrimaryButton label="Cadastrar" />
+      <View style={styles.buttonRow}>
+        <PrimaryButton label="Registrar vacinas" onPress={onRegistrarVacinas} style={styles.halfButton} />  
+        <PrimaryButton label="Cadastrar" onPress={onCadastrar} style={styles.halfButton} />
+      </View>
 
       <GoogleLoginButton />
     </View>
-)};
+  );};

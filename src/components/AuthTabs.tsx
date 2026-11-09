@@ -1,34 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  Animated,
-  Easing,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, Animated, Easing,  Pressable, StyleSheet, Text, View, } from 'react-native';
 
 import { colors } from '../theme/colors';
 
 export type AuthMode = 'login' | 'cadastro';
-// Props são as informações que este componente recebe de AuthScreen.
 type Props = {
-  value: AuthMode; // Aba selecionada neste momento.
-  onChange: (value: AuthMode) => void; // Avisa a tela principal sobre a escolha.
+  value: AuthMode;
+  onChange: (value: AuthMode) => void; 
 };
 
-// Desenha as duas abas e movimenta o indicador verde entre elas.
 export function AuthTabs({ value, onChange }: Props) {
-  // A largura é medida na tela, para o indicador se adaptar ao celular.
   const [width, setWidth] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
 
-  // useRef mantém o mesmo valor animado entre renderizações.
-  // 0 representa Login (esquerda); 1 representa Cadastro (direita).
   const position = useRef(new Animated.Value(value === 'login' ? 0 : 1)).current;
 
-  // Consulta e acompanha a preferência de acessibilidade do aparelho.
   useEffect(() => {
     let mounted = true;
 
@@ -43,14 +29,12 @@ export function AuthTabs({ value, onChange }: Props) {
       setReduceMotion,
     );
 
-    // Remove o acompanhamento quando o componente sai da tela.
     return () => {
       mounted = false;
       subscription.remove();
     };
   }, []);
 
-  // Executa a transição quando a aba ou a preferência de movimento muda.
   useEffect(() => {
     const animation = Animated.timing(position, {
       toValue: value === 'login' ? 0 : 1,
@@ -61,14 +45,11 @@ export function AuthTabs({ value, onChange }: Props) {
 
     animation.start();
 
-    // Interrompe a animação anterior se a pessoa trocar de aba rapidamente.
     return () => animation.stop();
   }, [value, position, reduceMotion]);
 
-  // Desconta os 2 pontos de espaço interno de cada lado do seletor.
   const tabWidth = (width - 4) / 2;
 
-  // Converte a posição de 0 a 1 em uma distância horizontal na tela.
   const translateX = position.interpolate({
     inputRange: [0, 1],
     outputRange: [0, tabWidth],
@@ -79,7 +60,6 @@ export function AuthTabs({ value, onChange }: Props) {
       style={styles.track}
       onLayout={event => setWidth(event.nativeEvent.layout.width)}
     >
-      {/* Só desenha o indicador depois de conhecer a largura do seletor. */}
       {width > 0 && (
         <Animated.View
           pointerEvents="none"
@@ -93,7 +73,6 @@ export function AuthTabs({ value, onChange }: Props) {
         />
       )}
 
-      {/* Cria um botão para cada aba, na ordem Login e Cadastro. */}
       {(['login', 'cadastro'] as const).map(mode => (
         <Pressable
           key={mode}
@@ -111,7 +90,6 @@ export function AuthTabs({ value, onChange }: Props) {
   );
 }
 
-// Aparência do seletor: trilho, indicador, botões e textos.
 const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',

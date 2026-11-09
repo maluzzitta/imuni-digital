@@ -4,8 +4,12 @@ import { AuthField } from '../components/AuthField';
 import { GoogleLoginButton } from '../components/GoogleLoginButton';
 import { PrimaryButton } from '../components/PrimaryButton';
 
+type Props = {
+  onEntrar: () => void;
+}
+
 // Monta os campos e botões do login. A autenticação será conectada depois.
-export default function LoginScreen() {
+export default function LoginScreen({ onEntrar }: Props) {
   return (
     <View>
       {/* Usa teclado de email, sem maiúsculas automáticas ou corretor. */}
@@ -26,7 +30,10 @@ export default function LoginScreen() {
         autoComplete="current-password"
       />
 
-      <PrimaryButton label="Entrar" />
+      <PrimaryButton 
+        label="Entrar" 
+        onPress={onEntrar}
+      />
 
       <GoogleLoginButton />
     </View>

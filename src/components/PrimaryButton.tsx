@@ -1,30 +1,27 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle, } from 'react-native';
 
 import { colors } from '../theme/colors';
 
 type Props = {
   label: string;
   onPress?: () => void;
+  style?: StyleProp<ViewStyle>;
 };
 
-// Botão compartilhado por "Entrar" e "Cadastrar vacinas".
-// label define o texto; onPress define o que acontece ao tocar.
-// Sem onPress, fica inativo até a responsável conectar a integração.
-export function PrimaryButton({ label, onPress }: Props) {
+export function PrimaryButton({ label, onPress, style }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: !onPress }}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.button, style, pressed && styles.pressed]}
     >
       <Text style={styles.label}>{label}</Text>
     </Pressable>
   );
 }
 
-// O estilo pressed reduz a opacidade durante o toque, quando houver uma ação.
 const styles = StyleSheet.create({
   button: {
     backgroundColor: colors.primary,
@@ -42,6 +39,7 @@ const styles = StyleSheet.create({
     color: colors.black,
     fontSize: 16,
     fontWeight: '700',
+    textAlign: 'center',
   },
 
   pressed: {

@@ -1,20 +1,11 @@
-import {
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type TextInputProps,
-} from 'react-native';
+import { StyleSheet, Text, TextInput, View, type TextInputProps, } from 'react-native';
 
 import { colors } from '../theme/colors';
 
-// Aceita as opções do TextInput e acrescenta o rótulo acima do campo.
 type Props = TextInputProps & {
   label: string;
 };
 
-// Campo reutilizado para nome, email, senha e data de nascimento.
-// ...props repassa opções como teclado, máscara e ocultação de senha.
 export function AuthField({ label, style, ...props }: Props) {
   return (
     <View style={styles.field}>
@@ -31,7 +22,6 @@ export function AuthField({ label, style, ...props }: Props) {
   );
 }
 
-// O campo usa apenas uma linha inferior, como no protótipo.
 const styles = StyleSheet.create({
   field: {
     marginBottom: 16
@@ -39,7 +29,7 @@ const styles = StyleSheet.create({
 
   label: {
     color: colors.text,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700'
   },
 

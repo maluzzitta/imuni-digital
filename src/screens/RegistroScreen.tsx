@@ -14,10 +14,11 @@ import {colors} from '../theme/colors';
 //recebe a função de voltar
 type Props = {
   onVoltar: () => void;
+  onCadastrar: () => void;
 };
 
 //organiza a tela
-export default function RegistroScreen({ onVoltar }: Props) {
+export default function RegistroScreen({ onVoltar, onCadastrar }: Props) {
   return (
     <View style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
@@ -61,7 +62,7 @@ export default function RegistroScreen({ onVoltar }: Props) {
           </View>
 
           <View style={styles.footer}>
-            <PrimaryButton label="Cadastrar"/>
+            <PrimaryButton label="Cadastrar" onPress={onCadastrar}/>
           </View>
         </ScrollView>
       </SafeAreaView>

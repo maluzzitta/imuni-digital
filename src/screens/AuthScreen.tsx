@@ -15,17 +15,15 @@ import { colors } from '../theme/colors';
 import LoginScreen from './LoginScreen';
 import CadastroScreen from './CadastroScreen';
 import RegistroScreen from './RegistroScreen';
+import DashboardScreen from './DashboardScreen';
 
-// Reúne o fundo, o logo, o seletor e os dois formulários.
 export default function AuthScreen() {
-  // useState guarda a aba atual. O aplicativo sempre começa no login.
   const [mode, setMode] = useState<AuthMode>('login');
   const [registroAberto, setRegistroAberto] = useState(false);
+  const [dashboardAberto, setDashboardAberto] = useState(false);
 
-  // A referência permite controlar a rolagem pelo código.
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
-  // Troca a aba, fecha o teclado e volta ao início do conteúdo.
   function changeMode(next: AuthMode) {
     if (next === mode) {
       return;
@@ -45,22 +43,43 @@ export default function AuthScreen() {
     setMode('cadastro');
     setRegistroAberto(false);
   }
+  
+  function abrirDashboard() {
+    Keyboard.dismiss();
+    setRegistroAberto(false);
+    setDashboardAberto(true);
+  }
+
+  function registrarPeloDashboard() {
+    Keyboard.dismiss();
+    setDashboardAberto(false);
+    setRegistroAberto(true);
+  }
+
+  if (dashboardAberto) {
+    return (
+      <DashboardScreen
+        onRegistrarVacinas={registrarPeloDashboard}
+      />
+    );
+  }
+
   if (registroAberto) {
     return (
-      <RegistroScreen onVoltar={voltarParaCadastro} />
+      <RegistroScreen 
+        onVoltar={voltarParaCadastro}  
+        onCadastrar={abrirDashboard}
+      />
     );
   }
 
   return (
     <View style={styles.background}>
-      {/* Mantém o conteúdo fora da área da câmera e das barras do sistema. */}
       <SafeAreaView style={styles.fill}>
-        {/* No iPhone, ajusta o espaço quando o teclado aparece. */}
         <KeyboardAvoidingView
           style={styles.fill}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          {/* Permite rolar formulários que não cabem inteiros na tela. */}
           <ScrollView
             ref={scroll}
             contentContainerStyle={styles.content}
@@ -81,14 +100,12 @@ export default function AuthScreen() {
             <AuthTabs value={mode} onChange={changeMode} />
 
             <View style={styles.forms}>
-              {/* Esconde a aba inativa sem desmontar seus campos.
-                  Assim, o texto digitado continua lá quando você voltar. */}
               <View style={mode !== 'login' && styles.hidden}>
-                <LoginScreen />
+                <LoginScreen onEntrar={abrirDashboard} />
               </View>
 
               <View style={mode !== 'cadastro' && styles.hidden}>
-                <CadastroScreen onRegistrarVacinas={abrirRegistro} />
+                <CadastroScreen onRegistrarVacinas={abrirRegistro} onCadastrar={abrirDashboard} />
               </View>
             </View>
           </ScrollView>
@@ -98,7 +115,6 @@ export default function AuthScreen() {
   );
 }
 
-// Estilos da estrutura compartilhada pelas duas telas.
 const styles = StyleSheet.create({
   fill: {
     flex: 1
@@ -106,8 +122,13 @@ const styles = StyleSheet.create({
 
   background: {
     flex: 1,
-    backgroundColor: colors.white,
-    backgroundImage: colors.background
+    backgroundColor: colors.mint,
+    backgroundImage: [
+        'radial-gradient(ellipse at 20% 15%, #FAFBEDEB 0%, #FAFBED00 65%)',
+        'radial-gradient(ellipse at 75% 65%, #48B78C70 0%, #F9FBED00 65%)',
+        'radial-gradient(ellipse at 0% 100%, #78C878 0%, #78C87800 75%)',
+        'radial-gradient(ellipse at 100% 0%, #eeffe8 0%, #D9EEA300 65%)',
+    ].join(', '),
   },
 
   content: {

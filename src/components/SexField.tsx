@@ -59,9 +59,15 @@ export function SexField() {
           />
 
           <View style={styles.sheet} accessibilityViewIsModal>
-            <Text style={styles.title}>Sexo</Text>
+            <Text style={styles.title}>Sexo registrado ao nascer</Text>
 
-            {['Feminino', 'Masculino', 'Outro', 'Prefiro não informar'].map(option => (
+            {/* Explica qual informação o campo solicita. */}
+            <Text style={styles.description}>
+              Informe o sexo registrado ao nascer. Este campo se refere ao
+              registro de nascimento, não à identidade de gênero.
+            </Text>
+
+            {['Feminino', 'Masculino'].map(option => (
               <Pressable
                 key={option}
                 accessibilityRole="radio"
@@ -98,7 +104,7 @@ const styles = StyleSheet.create({
 
   label: {
     color: colors.text,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700'
   },
 
@@ -162,5 +168,12 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 16,
     fontWeight: '700',
+  },
+
+  description: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 16,
   },
 });
