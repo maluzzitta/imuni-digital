@@ -14,80 +14,22 @@ import { AuthTabs, type AuthMode } from '../components/AuthTabs';
 import { colors } from '../theme/colors';
 import LoginScreen from './LoginScreen';
 import CadastroScreen from './CadastroScreen';
-import RegistroScreen from './RegistroScreen';
-import DashboardScreen from './DashboardScreen';
-import ProfileScreen from './ProfileScreen';
 
-export default function AuthScreen() {
+type Props = {
+  onLoginSucesso: () => void;
+  onCadastroSucesso: () => void;
+};
+
+export default function AuthScreen({ onLoginSucesso, onCadastroSucesso }: Props) {
   const [mode, setMode] = useState<AuthMode>('login');
-  const [registroAberto, setRegistroAberto] = useState(false);
-  const [dashboardAberto, setDashboardAberto] = useState(false);
-  const [perfilAberto, setPerfilAberto] = useState(false);
-
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
   function changeMode(next: AuthMode) {
-    if (next === mode) {
-      return;
-    }
+    if (next === mode) return;
 
     Keyboard.dismiss();
     setMode(next);
     scroll.current?.scrollTo({ y: 0, animated: false });
-  }
-
-  function abrirRegistro() {
-    Keyboard.dismiss();
-    setRegistroAberto(true);
-  }
-
-  function voltarParaCadastro() {
-    setMode('cadastro');
-    setRegistroAberto(false);
-  }
-  
-  function abrirDashboard() {
-    Keyboard.dismiss();
-    setRegistroAberto(false);
-    setDashboardAberto(true);
-  }
-
-  function registrarPeloDashboard() {
-    Keyboard.dismiss();
-    setDashboardAberto(false);
-    setRegistroAberto(true);
-  }
-
-  function abrirPerfil() {
-      setDashboardAberto(false);
-      setPerfilAberto(true);
-  }
-
-  function voltarDoPerfil() {
-      setPerfilAberto(false);
-      setDashboardAberto(true);
-  }
-
-  if (dashboardAberto) {
-    return (
-      <DashboardScreen
-        onRegistrarVacinas={registrarPeloDashboard}
-        onAbrirPerfil={abrirPerfil}
-      />
-    );
-  }
-
-  if (registroAberto) {
-    return (
-      <RegistroScreen 
-        onVoltar={voltarParaCadastro}  
-        onCadastrar={abrirDashboard}
-      />
-    );
-  }
-
-  if (perfilAberto) {
-      return <ProfileScreen onInicio={voltarDoPerfil} />;
   }
 
   return (
@@ -118,11 +60,16 @@ export default function AuthScreen() {
 
             <View style={styles.forms}>
               <View style={mode !== 'login' && styles.hidden}>
-                <LoginScreen onEntrar={abrirDashboard} />
+                {/* svisa o App.tsx que o login deu certo */}
+                <LoginScreen onEntrar={onLoginSucesso} />
               </View>
 
               <View style={mode !== 'cadastro' && styles.hidden}>
-                <CadastroScreen onRegistrarVacinas={abrirRegistro} onCadastrar={abrirDashboard} />
+                {/* avisa o App.tsx se o usuário quer escanear (onRegistrarVacinas) ou pular direto (onCadastrar) */}
+                <CadastroScreen 
+                  onRegistrarVacinas={onCadastroSucesso} 
+                  onCadastrar={onLoginSucesso} 
+                />
               </View>
             </View>
           </ScrollView>
@@ -133,10 +80,7 @@ export default function AuthScreen() {
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1
-  },
-
+  fill: { flex: 1 },
   background: {
     flex: 1,
     backgroundColor: colors.mint,
@@ -147,32 +91,9 @@ const styles = StyleSheet.create({
         'radial-gradient(ellipse at 100% 0%, #eeffe8 0%, #eeffe800 65%)',
     ].join(', '),
   },
-
-  content: {
-    flexGrow: 1,
-    width: '100%',
-    maxWidth: 480,
-    alignSelf: 'center',
-    paddingHorizontal: 24,
-    paddingBottom: 32
-  },
-
-  logoSpace: {
-    height: 206,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  logo: {
-    width: 180,
-    height: 120,
-  },
-
-  forms: {
-    marginTop: 34,
-  },
-
-  hidden: {
-    display: 'none',
-  },
+  content: { flexGrow: 1, width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 24, paddingBottom: 32 },
+  logoSpace: { height: 206, alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 180, height: 120 },
+  forms: { marginTop: 34 },
+  hidden: { display: 'none' },
 });
