@@ -177,8 +177,19 @@ export default function RegistroScreen({ onVoltar, onIrParaDashboard }: Props) {
 }
 
 const styles = StyleSheet.create({
-  background: { flex: 1, backgroundColor: colors.white },
-  safeArea: { flex: 1 },
+  background: {
+    flex: 1,
+    backgroundColor: colors.white,
+    backgroundImage: [
+      'radial-gradient(ellipse at 0% 0%, #dff3d7 15%, #99d5be00 75%)',
+      'radial-gradient(ellipse at 100% 100%, #dff3d7 15%, #99d5be00 75%)',
+    ].join(', '),
+  },
+
+  safeArea: {
+    flex: 1,
+  },
+
   content: {
     flexGrow: 1,
     width: '100%',
@@ -187,15 +198,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingBottom: 24,
   },
+
   backButton: {
     alignSelf: 'flex-start',
     minHeight: 44,
     justifyContent: 'center',
     paddingRight: 16,
   },
-  backText: { color: colors.text, fontSize: 14, fontWeight: '600' },
-  logoContainer: { height: 150, alignItems: 'center', justifyContent: 'center' },
-  logo: { width: 180, height: 120 },
+
+  backText: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+
+  logoContainer: {
+    height: 150,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  logo: {
+    width: 180,
+    height: 120,
+  },
+
   scanArea: {
     height: 260,
     marginTop: 16,
@@ -207,13 +234,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
-    overflow: 'hidden' 
+    overflow: 'hidden',
   },
+
   scanImage: {
     width: '100%',
     height: '100%',
     resizeMode: 'cover',
   },
+
   cameraIcon: {
     width: 22,
     height: 16,
@@ -223,6 +252,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
   cameraTop: {
     position: 'absolute',
     top: -5,
@@ -232,6 +262,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 3,
     backgroundColor: colors.text,
   },
+
   cameraLens: {
     width: 8,
     height: 8,
@@ -239,7 +270,13 @@ const styles = StyleSheet.create({
     borderColor: colors.text,
     borderRadius: 4,
   },
-  scanText: { color: colors.text, fontSize: 14, fontWeight: '700' },
+
+  scanText: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
   noticeCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -247,10 +284,11 @@ const styles = StyleSheet.create({
     marginTop: 24,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0', 
+    borderColor: colors.border,
     borderRadius: 10,
     backgroundColor: colors.white,
   },
+
   noticeIconBackground: {
     width: 40,
     height: 40,
@@ -259,6 +297,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
   noticeIcon: {
     width: 20,
     height: 20,
@@ -271,25 +310,31 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textAlign: 'center',
   },
+
   noticeText: {
     flex: 1,
-    color: '#64748B', 
+    color: colors.muted,
     fontSize: 13,
     lineHeight: 18,
   },
-  
-  // MODIFICAR NO FRONT PARA COMO VOCÊ ACHAR MELHOR
-  manualButton: { 
-    marginTop: 16, 
-    paddingVertical: 12, 
-    alignItems: 'center' 
+
+    // Mantém o acesso ao registro manual adicionado pela Carol.
+  manualButton: {
+    marginTop: 16,
+    paddingVertical: 12,
+    alignItems: 'center',
   },
-  manualButtonText: { 
-    color: colors.primary, 
-    fontSize: 15, 
-    fontWeight: '600', 
-    textDecorationLine: 'underline' 
+
+  manualButtonText: {
+    color: colors.primary,
+    fontSize: 15,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
-  
-  footer: { flexGrow: 1, justifyContent: 'flex-end', paddingTop: 32 },
+
+  footer: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+    paddingTop: 32,
+  },
 });

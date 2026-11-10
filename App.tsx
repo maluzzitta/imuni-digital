@@ -2,10 +2,11 @@ import { useState } from 'react';
 import AuthScreen from './src/screens/AuthScreen';
 import RegistroScreen from './src/screens/RegistroScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
 
 export default function App() {
   // controla qual tela está visível ('auth', 'registro', 'dashboard')
-  const [telaAtual, setTelaAtual] = useState<'auth' | 'registro' | 'dashboard'>('auth');
+  const [telaAtual, setTelaAtual] = useState<'auth' | 'registro' | 'dashboard'| 'perfil'>('auth');
   
   // controla se o botão de "a seus registros" aparece no dashboard ou não
   const [mostrarConvite, setMostrarConvite] = useState(true);
@@ -51,8 +52,14 @@ export default function App() {
       <DashboardScreen 
         mostrarConviteRegistro={mostrarConvite}
         onRegistrarVacinas={() => setTelaAtual('registro')}
-        onAbrirPerfil={() => console.log('Abrir perfil')}
+        onAbrirPerfil={() => setTelaAtual('perfil')}
       />
+    );
+  }
+
+  if (telaAtual === 'perfil') {
+    return (
+      <ProfileScreen onInicio={() => setTelaAtual('dashboard')}/>
     );
   }
 
