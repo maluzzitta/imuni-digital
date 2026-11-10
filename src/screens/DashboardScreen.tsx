@@ -49,12 +49,6 @@ export default function DashboardScreen({
                             <View style={styles.menuLine} />
                         </View>
                     </View>
-                    <View style={styles.headerCircle}>
-                        <View style={styles.profileIcon}>
-                            <View style={styles.profileHead} />
-                            <View style={styles.profileShoulders} />
-                        </View>
-                    </View>
                 </View>
                 <View style={styles.introduction}>
                     <View style={styles.introductionText}>
@@ -220,7 +214,7 @@ const styles = StyleSheet.create({
     },
 
     introductionLogo: {
-        width: '28%',
+        width: '32%',
         aspectRatio: 1,
     },
 

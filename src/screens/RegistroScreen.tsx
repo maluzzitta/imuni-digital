@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Image,
   Pressable,
@@ -6,19 +7,108 @@ import {
   StyleSheet,
   Text,
   View,
+  Alert,
+  ActivityIndicator
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 
 import { PrimaryButton } from '../components/PrimaryButton';
-import {colors} from '../theme/colors';
+import { colors } from '../theme/colors';
 
-//recebe a função de voltar
 type Props = {
   onVoltar: () => void;
-  onCadastrar: () => void;
+  // função que avisa o dashboard se deve mostrar o convite (registro de caderneta depois do cadastro)
+  onIrParaDashboard: (mostrarConvite: boolean) => void;
 };
 
-//organiza a tela
-export default function RegistroScreen({ onVoltar, onCadastrar }: Props) {
+export default function RegistroScreen({ onVoltar, onIrParaDashboard }: Props) {
+  const [imagemTirada, setImagemTirada] = useState<string | null>(null);
+  const [carregando, setCarregando] = useState(false);
+  // estado para saber se o utilizador já leu uma vacina
+  const [vacinaLida, setVacinaLida] = useState(false); 
+
+  // mudar para 'true' ativa a api google vision
+  const USAR_API_REAL = false;
+  const GOOGLE_VISION_API_KEY = 'AIzaSyBtWFbIrko2NouddW13rXAu0nml6HK0sew';
+
+  // Função 2: Agora com dupla personalidade (Simulação e Real)
+  const analisarImagemComGoogleVision = async (base64Image: string) => {
+    setCarregando(true);
+    try {
+      
+      // MODO DE SIMULAÇÃO ---------- (visa desenvolver sem adicionar o cartão de credito à api)
+      if (!USAR_API_REAL) {
+        // o app espera 2 segundos para imitar o tempo de espera da rede (sugestão da IA)
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        
+        const textoSimulado = "Vacina: Hepatite B\nData: 15/08/2026\nLote: AB12345\nProfissional: Dra. Silva";
+        
+        console.log("--- TEXTO LIDO DA CADERNETA (SIMULADO) ---");
+        console.log(textoSimulado);
+        Alert.alert("Sucesso (Simulação)", "Caderneta lida com sucesso! Verifique o console.");
+        
+        // muda para true pois a leitura deu certo
+        setVacinaLida(true); 
+        return; 
+      }
+
+      // MODO API REAL --------- (para o futuro)
+      const resposta = await fetch(`https://vision.googleapis.com/v1/images:annotate?key=${GOOGLE_VISION_API_KEY}`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requests: [{ image: { content: base64Image }, features: [{ type: 'TEXT_DETECTION' }] }],
+        }),
+      });
+
+      const dados = await resposta.json();
+
+      if (dados.error) {
+        console.error("Motivo da recusa da Google:", dados.error.message);
+        Alert.alert("Erro na Chave/API", dados.error.message);
+        return;
+      }
+
+      const textoExtraido = dados?.responses?.[0]?.textAnnotations?.[0]?.description;
+
+      if (textoExtraido) {
+        console.log("--- TEXTO LIDO DA CADERNETA (REAL) ---");
+        console.log(textoExtraido);
+        Alert.alert("Sucesso!", "Caderneta lida de verdade! Verifique o console.");
+        
+        // muda para true pois a leitura deu certo
+        setVacinaLida(true);
+      } else {
+        Alert.alert("Aviso", "Não conseguimos identificar texto nesta imagem.");
+      }
+    } catch (erro) {
+      console.error(erro);
+      Alert.alert("Erro", "Falha de rede ao contactar a API.");
+    } finally {
+      setCarregando(false);
+    }
+  };
+
+  // Função 1: abre a galeria/câmera e pega a imagem
+  const escolherImagem = async () => {
+    const resultado = await ImagePicker.launchImageLibraryAsync({
+      // Voltamos ao MediaTypeOptions (pode ignorar o aviso amarelo no terminal)
+      mediaTypes: ImagePicker.MediaTypeOptions.Images, 
+      base64: true,
+      quality: 0.8,
+    });
+
+    if (!resultado.canceled && resultado.assets[0].base64) {
+      setImagemTirada(resultado.assets[0].uri);
+      analisarImagemComGoogleVision(resultado.assets[0].base64);
+    }
+  };
+
+  // função que ocorrerá ao clicar no texto de registro manual
+  const abrirRegistroManual = () => {
+    Alert.alert("Registro Manual", "Formulário de digitação manual será aberto aqui.");
+  };
+
   return (
     <View style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
@@ -41,15 +131,22 @@ export default function RegistroScreen({ onVoltar, onCadastrar }: Props) {
               accessibilityLabel="ImuniDigital"/>
           </View>
 
-          <View style={styles.scanArea}>
-            <View style={styles.cameraIcon} accessible={false}>
-              <View style={styles.cameraTop}/>
-              <View style={styles.cameraLens}/>
-            </View>
-            <Text style={styles.scanText}>
-              Escaneamento
-            </Text>
-          </View>
+          {/* O container de escaneamento agora é um botão clicável */}
+          <Pressable style={styles.scanArea} onPress={escolherImagem}>
+            {carregando ? (
+              <ActivityIndicator size="large" color={colors.primary} />
+            ) : imagemTirada ? (
+              <Image source={{ uri: imagemTirada }} style={styles.scanImage} />
+            ) : (
+              <>
+                <View style={styles.cameraIcon} accessible={false}>
+                  <View style={styles.cameraTop}/>
+                  <View style={styles.cameraLens}/>
+                </View>
+                <Text style={styles.scanText}>Escaneamento</Text>
+              </>
+            )}
+          </Pressable>
 
           <View style={styles.noticeCard}>
             <View style={styles.noticeIconBackground}>
@@ -61,8 +158,17 @@ export default function RegistroScreen({ onVoltar, onCadastrar }: Props) {
             </Text>
           </View>
 
+          {/* botão de registro manual da caderneta */}
+          <Pressable style={styles.manualButton} onPress={abrirRegistroManual}>
+            <Text style={styles.manualButtonText}>Ou insira os dados manualmente</Text>
+          </Pressable>
+
           <View style={styles.footer}>
-            <PrimaryButton label="Cadastrar" onPress={onCadastrar}/>
+            {/* agora botão muda de texto e de ação dependendo se a vacina já foi lida ou não. @MALU PODE MUDAR O TEXTO AQUI SE VOCÊ QUISER*/}
+            <PrimaryButton 
+              label={vacinaLida ? "Concluir e Ir para Início" : "Pular por agora"}
+              onPress={() => onIrParaDashboard(!vacinaLida)} 
+            />
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -74,7 +180,10 @@ const styles = StyleSheet.create({
   background: {
     flex: 1,
     backgroundColor: colors.white,
-    backgroundImage: colors.background,
+    backgroundImage: [
+      'radial-gradient(ellipse at 0% 0%, #dff3d7 15%, #99d5be00 75%)',
+      'radial-gradient(ellipse at 100% 100%, #dff3d7 15%, #99d5be00 75%)',
+    ].join(', '),
   },
 
   safeArea: {
@@ -125,9 +234,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
+    overflow: 'hidden',
   },
 
-    cameraIcon: {
+  scanImage: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
+  },
+
+  cameraIcon: {
     width: 22,
     height: 16,
     borderWidth: 2,
@@ -161,7 +277,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // Card branco com o aviso amarelo do protótipo.
   noticeCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -201,6 +316,20 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 13,
     lineHeight: 18,
+  },
+
+    // Mantém o acesso ao registro manual adicionado pela Carol.
+  manualButton: {
+    marginTop: 16,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+
+  manualButtonText: {
+    color: colors.primary,
+    fontSize: 15,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
 
   footer: {

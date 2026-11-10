@@ -1,41 +1,88 @@
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Alert, View } from 'react-native';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 
 import { AuthField } from '../components/AuthField';
 import { GoogleLoginButton } from '../components/GoogleLoginButton';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { auth } from '../services/firebaseConfig';
 
 type Props = {
-  onEntrar: () => void;
-}
+    onEntrar: () => void;
+};
 
-// Monta os campos e botões do login. A autenticação será conectada depois.
+// Reúne os campos, a autenticação e a navegação após o sucesso.
 export default function LoginScreen({ onEntrar }: Props) {
-  return (
-    <View>
-      {/* Usa teclado de email, sem maiúsculas automáticas ou corretor. */}
-      <AuthField
-        label="EMAIL"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="email"
-      />
+    const [email, setEmail] = useState('');
+    const [senha, setSenha] = useState('');
+    const [carregando, setCarregando] = useState(false);
 
-      {/* secureTextEntry esconde os caracteres digitados. */}
-      <AuthField
-        label="SENHA"
-        secureTextEntry
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="current-password"
-      />
+    // Confirma os dados no Firebase antes de abrir o dashboard.
+    async function fazerLogin() {
+        const emailFormatado = email.trim();
 
-      <PrimaryButton 
-        label="Entrar" 
-        onPress={onEntrar}
-      />
+        if (!emailFormatado || !senha) {
+            Alert.alert(
+                'Atenção',
+                'Preencha o e-mail e a senha para entrar.',
+            );
+            return;
+        }
 
-      <GoogleLoginButton />
-    </View>
-  );
+        setCarregando(true);
+
+        try {
+            await signInWithEmailAndPassword(
+                auth,
+                emailFormatado,
+                senha,
+            );
+        } catch {
+            Alert.alert(
+                'Não foi possível entrar',
+                'Confira seu e-mail, sua senha e sua conexão.',
+            );
+            return;
+        } finally {
+            setCarregando(false);
+        }
+
+        // Só executa depois que o Firebase confirma o login.
+        setSenha('');
+        onEntrar();
+    }
+
+    return (
+        <View>
+            <AuthField
+                label="EMAIL"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                value={email}
+                onChangeText={setEmail}
+                editable={!carregando}
+            />
+
+            <AuthField
+                label="SENHA"
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="current-password"
+                value={senha}
+                onChangeText={setSenha}
+                editable={!carregando}
+            />
+
+            {/* Sem onPress durante o envio, o botão fica desabilitado. */}
+            <PrimaryButton
+                label={carregando ? 'Entrando...' : 'Entrar'}
+                onPress={carregando ? undefined : fazerLogin}
+            />
+
+            <GoogleLoginButton />
+        </View>
+    );
 }
