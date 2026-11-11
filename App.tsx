@@ -3,10 +3,12 @@ import AuthScreen from './src/screens/AuthScreen';
 import RegistroScreen from './src/screens/RegistroScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import DependentesScreen from './src/screens/DependentesScreen';
+import CalendarScreen from './src/screens/CalendarScreen';
 
 export default function App() {
   // controla qual tela está visível ('auth', 'registro', 'dashboard')
-  const [telaAtual, setTelaAtual] = useState<'auth' | 'registro' | 'dashboard'| 'perfil'>('auth');
+  const [telaAtual, setTelaAtual] = useState<'auth' | 'registro' | 'dashboard'| 'perfil'| 'dependentes'| 'calendario'>('auth');
   
   // controla se o botão de "a seus registros" aparece no dashboard ou não
   const [mostrarConvite, setMostrarConvite] = useState(true);
@@ -53,13 +55,39 @@ export default function App() {
         mostrarConviteRegistro={mostrarConvite}
         onRegistrarVacinas={() => setTelaAtual('registro')}
         onAbrirPerfil={() => setTelaAtual('perfil')}
+        onAbrirDependentes={() => setTelaAtual('dependentes')}
+        onAbrirCalendario={() => setTelaAtual('calendario')}
       />
     );
   }
 
   if (telaAtual === 'perfil') {
     return (
-      <ProfileScreen onInicio={() => setTelaAtual('dashboard')}/>
+        <ProfileScreen
+            onInicio={() => setTelaAtual('dashboard')}
+            onAbrirDependentes={() => setTelaAtual('dependentes')}
+            onAbrirCalendario={() => setTelaAtual('calendario')}
+        />
+    );
+  }
+
+  if (telaAtual === 'dependentes') {
+      return (
+          <DependentesScreen
+              onInicio={() => setTelaAtual('dashboard')}
+              onAbrirPerfil={() => setTelaAtual('perfil')}
+              onAbrirCalendario={() => setTelaAtual('calendario')}
+          />
+      );
+  }
+
+  if (telaAtual === 'calendario') {
+    return (
+        <CalendarScreen
+            onInicio={() => setTelaAtual('dashboard')}
+            onAbrirPerfil={() => setTelaAtual('perfil')}
+            onAbrirDependentes={() => setTelaAtual('dependentes')}
+        />
     );
   }
 
