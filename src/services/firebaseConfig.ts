@@ -3,6 +3,7 @@ import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
+
 // chaves
 const firebaseConfig = {
   apiKey: "AIzaSyCVIBH2WSrMRBZ96P0ZafvrJxAFMuYo6Ns",
@@ -13,8 +14,9 @@ const firebaseConfig = {
   appId: "1:329457616097:web:5ca1b45eaa4fdc28f163a0",
   measurementId: "G-LPQTY78FQG"
 };
+// Inicializa o app uma ÚNICA vez
+const app = initializeApp(firebaseConfig);
 
 // autenticação e o banco de dados
-export const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app); // login
+export const auth = getAuth(app); // Login
 export const db = getFirestore(app); // banco - calendário de vacinas
