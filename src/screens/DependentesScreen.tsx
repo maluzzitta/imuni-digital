@@ -10,6 +10,7 @@ type Props = {
     onInicio: () => void;
     onAbrirPerfil: () => void;
     onAbrirCalendario: () => void;
+    onAbrirVacinas: () => void;
 };
 
 // exemplos
@@ -36,6 +37,7 @@ export default function DependentesScreen({
     onInicio,
     onAbrirPerfil,
     onAbrirCalendario,
+    onAbrirVacinas,
 }: Props) {
     return (
         <SafeAreaProvider>
@@ -125,6 +127,10 @@ export default function DependentesScreen({
 
                             if (tab === 'calendario') {
                                 onAbrirCalendario();
+                            }
+
+                            if (tab === 'vacinas') {
+                                onAbrirVacinas();
                             }
                         }}
                     />

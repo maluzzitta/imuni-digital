@@ -10,6 +10,7 @@ type Props = {
     onInicio: () => void;
     onAbrirPerfil: () => void;
     onAbrirDependentes: () => void;
+    onAbrirVacinas: () => void;
 };
 
 type Evento = {
@@ -116,6 +117,7 @@ export default function CalendarScreen({
     onInicio,
     onAbrirPerfil,
     onAbrirDependentes,
+    onAbrirVacinas,
 }: Props) {
     const [hoje] = useState(() => {
         const agora = new Date();
@@ -411,6 +413,7 @@ export default function CalendarScreen({
                             if (tab === 'inicio') onInicio();
                             if (tab === 'perfil') onAbrirPerfil();
                             if (tab === 'dependentes') onAbrirDependentes();
+                            if (tab === 'vacinas') onAbrirVacinas();
                         }}
                     />
                 </SafeAreaView>

@@ -10,6 +10,7 @@ type Props = {
     onInicio: () => void;
     onAbrirDependentes: () => void;
     onAbrirCalendario: () => void;
+    onAbrirVacinas: () => void;
 };
 
 const usuarioExemplo = {
@@ -26,7 +27,7 @@ const informacoes = [
     { label: 'SEXO', value: usuarioExemplo.sexo },
 ];
 
-export default function ProfileScreen({ onInicio, onAbrirDependentes, onAbrirCalendario }: Props) {
+export default function ProfileScreen({ onInicio, onAbrirDependentes, onAbrirCalendario, onAbrirVacinas }: Props) {
     return (
         <SafeAreaProvider>
             <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -93,6 +94,10 @@ export default function ProfileScreen({ onInicio, onAbrirDependentes, onAbrirCal
 
                             if (tab === 'calendario') {
                                 onAbrirCalendario();
+                            }
+                            
+                            if (tab === 'vacinas') {
+                                onAbrirVacinas();
                             }
                         }}
                     />
