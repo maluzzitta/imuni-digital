@@ -6,10 +6,11 @@ import PerfilScreen from './src/screens/PerfilScreen';
 import DependentesScreen from './src/screens/DependentesScreen';
 import CalendarioScreen from './src/screens/CalendarioScreen';
 import VacinasScreen from './src/screens/VacinaScreen';
+import CadastroDependenteScreen from './src/screens/CadastroDependenteScreen';
 
 export default function App() {
   // controla qual tela está visível ('auth', 'registro', 'dashboard')
-  const [telaAtual, setTelaAtual] = useState<'auth' | 'registro' | 'dashboard'| 'perfil'| 'dependentes'| 'calendario'| 'vacinas'>('auth');
+  const [telaAtual, setTelaAtual] = useState<'auth' | 'registro' | 'dashboard'| 'perfil'| 'dependentes'| 'calendario'| 'vacinas'| 'cadastroDependente'>('auth');
 
   // controla se o botão de "a seus registros" aparece no dashboard ou não
   const [mostrarConvite, setMostrarConvite] = useState(true);
@@ -81,6 +82,7 @@ export default function App() {
               onAbrirPerfil={() => setTelaAtual('perfil')}
               onAbrirCalendario={() => setTelaAtual('calendario')}
               onAbrirVacinas={() => setTelaAtual('vacinas')}
+              onAdicionarDependente={() => setTelaAtual('cadastroDependente')}
           />
       );
   }
@@ -101,6 +103,18 @@ export default function App() {
         <VacinasScreen
             onInicio={() => setTelaAtual('dashboard')}
             onAbrirCalendario={() => setTelaAtual('calendario')}
+            onAbrirDependentes={() => setTelaAtual('dependentes')}
+            onAbrirPerfil={() => setTelaAtual('perfil')}
+        />
+    );
+  }
+
+  if (telaAtual === 'cadastroDependente') {
+    return (
+        <CadastroDependenteScreen
+            onInicio={() => setTelaAtual('dashboard')}
+            onAbrirCalendario={() => setTelaAtual('calendario')}
+            onAbrirVacinas={() => setTelaAtual('vacinas')}
             onAbrirDependentes={() => setTelaAtual('dependentes')}
             onAbrirPerfil={() => setTelaAtual('perfil')}
         />

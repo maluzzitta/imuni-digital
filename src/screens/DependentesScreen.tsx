@@ -11,9 +11,10 @@ type Props = {
     onAbrirPerfil: () => void;
     onAbrirCalendario: () => void;
     onAbrirVacinas: () => void;
+    onAdicionarDependente: () => void;
 };
 
-// exemplos
+// exemplos FAZER LÓGICA
 const dependentesExemplo = [
     {
         id: 'ana',
@@ -38,6 +39,7 @@ export default function DependentesScreen({
     onAbrirPerfil,
     onAbrirCalendario,
     onAbrirVacinas,
+    onAdicionarDependente,
 }: Props) {
     return (
         <SafeAreaProvider>
@@ -56,6 +58,7 @@ export default function DependentesScreen({
                         SEUS DEPENDENTES
                     </Text>
 
+                    {/* LISTA FAZER LOGICA */}
                     <View style={styles.list}>
                         {dependentesExemplo.map(dependente => (
                             <Pressable key={dependente.id} disabled  accessibilityRole="button"
@@ -101,7 +104,7 @@ export default function DependentesScreen({
                         ))}
                     </View>
 
-                    <PrimaryButton label="Adicionar Dependente" style={styles.addButton} />
+                    <PrimaryButton label="Adicionar Dependente" onPress={onAdicionarDependente} style={styles.addButton} />
                 </ScrollView>
 
                 <SafeAreaView edges={['bottom']} style={styles.bottomArea} >
