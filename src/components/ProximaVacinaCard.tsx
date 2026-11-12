@@ -9,7 +9,7 @@ type Props = {
     onPress?: () => void;
 };
 
-export function NextVaccineCard({ vaccine, days, onPress }: Props) {
+export function ProximaVacinaCard({ vaccine, days, onPress }: Props) {
     return (
         <Pressable 
             onPress={onPress} 

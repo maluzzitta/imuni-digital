@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Menu, UserRound } from 'lucide-react-native';
+import { Menu } from 'lucide-react-native';
 
 import { BottomBar } from '../components/BottomBar';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -27,7 +27,7 @@ const informacoes = [
     { label: 'SEXO', value: usuarioExemplo.sexo },
 ];
 
-export default function ProfileScreen({ onInicio, onAbrirDependentes, onAbrirCalendario, onAbrirVacinas }: Props) {
+export default function PerfilScreen({ onInicio, onAbrirDependentes, onAbrirCalendario, onAbrirVacinas }: Props) {
     return (
         <SafeAreaProvider>
             <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -37,12 +37,8 @@ export default function ProfileScreen({ onInicio, onAbrirDependentes, onAbrirCal
                         <View style={styles.headerCircle}>
                             <Menu size={20} color={colors.ink} />
                         </View>
-
                         <Text style={styles.headerTitle}>Seu Perfil</Text>
-
-                        <View style={styles.headerCircle}>
-                            <UserRound size={20} color={colors.ink} />
-                        </View>
+                        <View style={{ width: 44 }} />
                     </View>
 
                     <View style={styles.identity}>

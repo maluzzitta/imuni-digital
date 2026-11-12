@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, ChevronDown, Menu, UserRound } from 'lucide-react-native';
+import { Camera, ChevronDown, Menu } from 'lucide-react-native';
 
 import { AuthField } from '../components/AuthField';
 import { BottomBar } from '../components/BottomBar';
@@ -12,6 +12,7 @@ export type RegistroVacina = {
     nome: string;
     fabricante: string;
     lote: string;
+    observacoes: string;
     dataAplicacao: string;
     dose: string;
 };
@@ -47,6 +48,7 @@ export default function VacinasScreen({
     const [nome, setNome] = useState('');
     const [fabricante, setFabricante] = useState('');
     const [lote, setLote] = useState('');
+    const [observacoes, setObservacoes] = useState('');
     const [dataAplicacao, setDataAplicacao] = useState('');
     const [dose, setDose] = useState('');
     const [doseAberta, setDoseAberta] = useState(false);
@@ -75,6 +77,7 @@ export default function VacinasScreen({
             nome: nome.trim(),
             fabricante: fabricante.trim(),
             lote: lote.trim(),
+            observacoes: observacoes.trim(),
             dataAplicacao,
             dose,
         });
@@ -102,17 +105,8 @@ export default function VacinasScreen({
                             <View style={styles.headerCircle}>
                                 <Menu size={20} color={colors.ink} />
                             </View>
-
                             <Text style={styles.title}>Cadastrar Vacina</Text>
-
-                            <Pressable
-                                onPress={onAbrirPerfil}
-                                accessibilityRole="button"
-                                accessibilityLabel="Abrir perfil"
-                                style={styles.headerCircle}
-                            >
-                                <UserRound size={20} color={colors.ink} />
-                            </Pressable>
+                            <View style={{ width: 44 }} />
                         </View>
 
                         <AuthField
@@ -135,6 +129,13 @@ export default function VacinasScreen({
                             onChangeText={setLote}
                             autoCapitalize="characters"
                             autoCorrect={false}
+                        />
+
+                        <AuthField
+                            label="OBSERVAÇÕES"
+                            value={observacoes}
+                            onChangeText={setObservacoes}
+                            autoCapitalize="words"
                         />
 
                         <AuthField

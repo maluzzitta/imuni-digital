@@ -15,7 +15,7 @@ export default function RegistroScreen({ onVoltar, onIrParaDashboard }: Props) {
   const [imagemTirada, setImagemTirada] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   // estado para saber se o utilizador já leu uma vacina
-  const [vacinaLida, setVacinaLida] = useState(false); 
+  const [vacinaLida, setVacinaLida] = useState(false);
 
   // mudar para 'true' ativa a api google vision
   const USAR_API_REAL = false;
@@ -25,21 +25,21 @@ export default function RegistroScreen({ onVoltar, onIrParaDashboard }: Props) {
   const analisarImagemComGoogleVision = async (base64Image: string) => {
     setCarregando(true);
     try {
-      
+
       // MODO DE SIMULAÇÃO ---------- (visa desenvolver sem adicionar o cartão de credito à api)
       if (!USAR_API_REAL) {
         // o app espera 2 segundos para imitar o tempo de espera da rede (sugestão da IA)
         await new Promise(resolve => setTimeout(resolve, 2000));
-        
+
         const textoSimulado = "Vacina: Hepatite B\nData: 15/08/2026\nLote: AB12345\nProfissional: Dra. Silva";
-        
+
         console.log("--- TEXTO LIDO DA CADERNETA (SIMULADO) ---");
         console.log(textoSimulado);
         Alert.alert("Sucesso (Simulação)", "Caderneta lida com sucesso! Verifique o console.");
-        
+
         // muda para true pois a leitura deu certo
-        setVacinaLida(true); 
-        return; 
+        setVacinaLida(true);
+        return;
       }
 
       // MODO API REAL --------- (para o futuro)
@@ -65,7 +65,7 @@ export default function RegistroScreen({ onVoltar, onIrParaDashboard }: Props) {
         console.log("--- TEXTO LIDO DA CADERNETA (REAL) ---");
         console.log(textoExtraido);
         Alert.alert("Sucesso!", "Caderneta lida de verdade! Verifique o console.");
-        
+
         // muda para true pois a leitura deu certo
         setVacinaLida(true);
       } else {
@@ -83,7 +83,7 @@ export default function RegistroScreen({ onVoltar, onIrParaDashboard }: Props) {
   const escolherImagem = async () => {
     const resultado = await ImagePicker.launchImageLibraryAsync({
       // Voltamos ao MediaTypeOptions (pode ignorar o aviso amarelo no terminal)
-      mediaTypes: ImagePicker.MediaTypeOptions.Images, 
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
       base64: true,
       quality: 0.8,
     });
@@ -155,9 +155,9 @@ export default function RegistroScreen({ onVoltar, onIrParaDashboard }: Props) {
 
           <View style={styles.footer}>
             {/* agora botão muda de texto e de ação dependendo se a vacina já foi lida ou não. @MALU PODE MUDAR O TEXTO AQUI SE VOCÊ QUISER*/}
-            <PrimaryButton 
+            <PrimaryButton
               label={vacinaLida ? "Concluir e Ir para Início" : "Pular por agora"}
-              onPress={() => onIrParaDashboard(!vacinaLida)} 
+              onPress={() => onIrParaDashboard(!vacinaLida)}
             />
           </View>
         </ScrollView>

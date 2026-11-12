@@ -9,7 +9,7 @@ type Props = {
     color: string;
 };
 
-export function DependentCard({ name, vaccine, days, color }: Props) {
+export function DependenteCard({ name, vaccine, days, color }: Props) {
     return (
         <View style={styles.card}>
             <View style={styles.content}>

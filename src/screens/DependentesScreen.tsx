@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronRight, Menu, UserRound } from 'lucide-react-native';
+import { ChevronRight, Menu } from 'lucide-react-native';
 
 import { BottomBar } from '../components/BottomBar';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -48,17 +48,8 @@ export default function DependentesScreen({
                         <View style={styles.headerCircle}>
                             <Menu size={20} color={colors.ink} />
                         </View>
-
                         <Text style={styles.title}>Dependentes</Text>
-
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel="Abrir perfil"
-                            onPress={onAbrirPerfil}
-                            style={styles.headerCircle}
-                        >
-                            <UserRound size={20} color={colors.ink} />
-                        </Pressable>
+                        <View style={{ width: 44 }} />
                     </View>
 
                     <Text style={styles.sectionTitle}>

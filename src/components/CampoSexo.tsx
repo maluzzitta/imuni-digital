@@ -4,7 +4,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme/colors';
 
 // Campo de seleção que abre uma janela sobre o formulário.
-export function SexField() {
+export function CampoSexo() {
   // value guarda a opção escolhida; open controla a visibilidade da janela.
   const [value, setValue] = useState('');
   const [open, setOpen] = useState(false);

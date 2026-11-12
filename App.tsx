@@ -2,15 +2,15 @@ import { useState } from 'react';
 import AuthScreen from './src/screens/AuthScreen';
 import RegistroScreen from './src/screens/RegistroScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
-import ProfileScreen from './src/screens/ProfileScreen';
+import PerfilScreen from './src/screens/PerfilScreen';
 import DependentesScreen from './src/screens/DependentesScreen';
-import CalendarScreen from './src/screens/CalendarScreen';
+import CalendarioScreen from './src/screens/CalendarioScreen';
 import VacinasScreen from './src/screens/VacinaScreen';
 
 export default function App() {
   // controla qual tela está visível ('auth', 'registro', 'dashboard')
   const [telaAtual, setTelaAtual] = useState<'auth' | 'registro' | 'dashboard'| 'perfil'| 'dependentes'| 'calendario'| 'vacinas'>('auth');
-  
+
   // controla se o botão de "a seus registros" aparece no dashboard ou não
   const [mostrarConvite, setMostrarConvite] = useState(true);
 
@@ -34,7 +34,7 @@ export default function App() {
   // renderização
   if (telaAtual === 'auth') {
     return (
-      <AuthScreen 
+      <AuthScreen
         onLoginSucesso={handleLoginSucesso}
         onCadastroSucesso={handleCadastroSucesso}
       />
@@ -43,16 +43,16 @@ export default function App() {
 
   if (telaAtual === 'registro') {
     return (
-      <RegistroScreen 
-        onVoltar={() => setTelaAtual('auth')} 
-        onIrParaDashboard={handleIrParaDashboard} 
+      <RegistroScreen
+        onVoltar={() => setTelaAtual('auth')}
+        onIrParaDashboard={handleIrParaDashboard}
       />
     );
   }
 
   if (telaAtual === 'dashboard') {
     return (
-      <DashboardScreen 
+      <DashboardScreen
         mostrarConviteRegistro={mostrarConvite}
         onRegistrarVacinas={() => setTelaAtual('registro')}
         onAbrirPerfil={() => setTelaAtual('perfil')}
@@ -65,7 +65,7 @@ export default function App() {
 
   if (telaAtual === 'perfil') {
     return (
-        <ProfileScreen
+        <PerfilScreen
             onInicio={() => setTelaAtual('dashboard')}
             onAbrirDependentes={() => setTelaAtual('dependentes')}
             onAbrirCalendario={() => setTelaAtual('calendario')}
@@ -87,7 +87,7 @@ export default function App() {
 
   if (telaAtual === 'calendario') {
     return (
-        <CalendarScreen
+        <CalendarioScreen
             onInicio={() => setTelaAtual('dashboard')}
             onAbrirPerfil={() => setTelaAtual('perfil')}
             onAbrirDependentes={() => setTelaAtual('dependentes')}

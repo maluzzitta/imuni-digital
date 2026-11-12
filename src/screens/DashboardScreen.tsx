@@ -4,9 +4,9 @@ import { colors } from '../theme/colors';
 
 import { ArrowRight, Bell } from 'lucide-react-native';
 
-import { DependentCard} from '../components/DependentCard';
+import { DependenteCard} from '../components/DependenteCard';
 import { BottomBar } from '../components/BottomBar';
-import { NextVaccineCard } from '../components/NextVaccineCard';
+import { ProximaVacinaCard } from '../components/ProximaVacinaCard';
 
 type Props = {
   onRegistrarVacinas: () => void;
@@ -102,7 +102,7 @@ export default function DashboardScreen({
 
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>SUAS VACINAS</Text>
-                    <NextVaccineCard
+                    <ProximaVacinaCard
                         vaccine="Hepatite B"
                         days={15}
                         onPress={onAbrirCalendario}
@@ -138,7 +138,7 @@ export default function DashboardScreen({
 
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dependentList}>
                         {dependentesExemplo.map(dependente => (
-                            <DependentCard
+                            <DependenteCard
                                 key={dependente.id}
                                 name={dependente.name}
                                 vaccine={dependente.vaccine}

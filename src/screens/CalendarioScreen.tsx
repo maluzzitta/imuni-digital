@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, ChevronRight, Menu, UserRound } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Menu } from 'lucide-react-native';
 
 import { BottomBar } from '../components/BottomBar';
 import { colors } from '../theme/colors';
@@ -113,7 +113,7 @@ function criarEventosExemplo(hoje: Date): Evento[] {
     ];
 }
 
-export default function CalendarScreen({
+export default function CalendarioScreen({
     onInicio,
     onAbrirPerfil,
     onAbrirDependentes,
@@ -202,17 +202,8 @@ export default function CalendarScreen({
                         <View style={styles.headerCircle}>
                             <Menu size={20} color={colors.ink} />
                         </View>
-
                         <Text style={styles.pageTitle}>Calendário</Text>
-
-                        <Pressable
-                            onPress={onAbrirPerfil}
-                            accessibilityRole="button"
-                            accessibilityLabel="Abrir perfil"
-                            style={styles.headerCircle}
-                        >
-                            <UserRound size={20} color={colors.ink} />
-                        </Pressable>
+                        <View style={{ width: 44 }} />
                     </View>
 
                     <View style={styles.calendar}>
@@ -268,7 +259,7 @@ export default function CalendarScreen({
                                 );
 
                                 // evita repetir o indicador da mesma cor no dia.
-                                const cores = [
+                                const colors = [
                                     ...new Set(
                                         eventosDaData.map(evento => evento.cor),
                                     ),
@@ -305,7 +296,7 @@ export default function CalendarScreen({
                                         </View>
 
                                         <View style={styles.indicators}>
-                                            {cores.map(cor => (
+                                            {colors.map(cor => (
                                                 <View
                                                     key={cor}
                                                     style={[
