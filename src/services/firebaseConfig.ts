@@ -1,6 +1,7 @@
 // ferramentas do firebase
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { initializeAuth, getReactNativePersistence } from 'firebase/auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getFirestore } from 'firebase/firestore';
 
 
@@ -18,5 +19,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 
 // autenticação e o banco de dados
-export const auth = getAuth(app); // Login
+export const auth = initializeAuth(app, {
+  persistence: getReactNativePersistence(AsyncStorage)
+}); // login
 export const db = getFirestore(app); // banco - calendário de vacinas
