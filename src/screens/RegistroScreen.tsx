@@ -10,6 +10,9 @@ import {
   Alert,
   ActivityIndicator
 } from 'react-native';
+// importações do firebase
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { auth, db } from '../services/firebaseConfig';
 import * as ImagePicker from 'expo-image-picker';
 
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -36,18 +39,37 @@ export default function RegistroScreen({ onVoltar, onIrParaDashboard }: Props) {
     setCarregando(true);
     try {
       
-      // MODO DE SIMULAÇÃO ---------- (visa desenvolver sem adicionar o cartão de credito à api)
+      // MODO SIMULAÇÃO --------- (para desenvolvimento e inserção no firestore)
       if (!USAR_API_REAL) {
-        // o app espera 2 segundos para imitar o tempo de espera da rede (sugestão da IA)
         await new Promise(resolve => setTimeout(resolve, 2000));
         
-        const textoSimulado = "Vacina: Hepatite B\nData: 15/08/2026\nLote: AB12345\nProfissional: Dra. Silva";
+        const usuarioAtual = auth.currentUser;
+        if (!usuarioAtual) {
+          Alert.alert("Erro", "Nenhum utilizador logado.");
+          return;
+        }
+
+        // pacote de dados - walter
+        const dadosVacina = {
+          pessoaId: usuarioAtual.uid,          // UID do titular
+          responsavelUID: usuarioAtual.uid,    // UID do responsável (titular)
+          tipo: "usuario",                     // Por enquanto é o titular
+          vacinaId: "Hepatite B",              // Nome extraído da vacina
+          dose: 1,                             // Opcional/Fixo por agora
+          dataAplicacao: new Date(),           // Data atual simulando a data da vacina
+          criadoEm: serverTimestamp(),         // Regra do relatório: usar serverTimestamp()
+          origemRegistro: "ocr",               // Regra: "ocr" ou "manual"
+          conferencia: "pendente",             // Regra: "pendente"
+          ambiente: "desenvolvimento",         // Ambiente de testes
+          lote: "AB12345"
+        };
+
+        // comando que envia para a coleção 'aplicacaoVacinal' no firestore
+        await addDoc(collection(db, 'aplicacaoVacinal'), dadosVacina);
+
+        console.log("--- VACINA SALVA NO BANCO DE DADOS! ---", dadosVacina.vacinaId);
+        Alert.alert("Sucesso", "A vacina foi lida e guardada no seu histórico!");
         
-        console.log("--- TEXTO LIDO DA CADERNETA (SIMULADO) ---");
-        console.log(textoSimulado);
-        Alert.alert("Sucesso (Simulação)", "Caderneta lida com sucesso! Verifique o console.");
-        
-        // muda para true pois a leitura deu certo
         setVacinaLida(true); 
         return; 
       }
