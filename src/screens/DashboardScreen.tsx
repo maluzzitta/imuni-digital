@@ -11,6 +11,9 @@ import { NextVaccineCard } from '../components/NextVaccineCard';
 type Props = {
   onRegistrarVacinas: () => void;
   onAbrirPerfil: () => void;
+  onAbrirDependentes: () => void;
+  onAbrirCalendario: () => void;
+  onAbrirVacinas: () => void;
   mostrarConviteRegistro?: boolean;
 };
 
@@ -34,6 +37,9 @@ const dependentesExemplo = [
 export default function DashboardScreen({
     onRegistrarVacinas,
     onAbrirPerfil,
+    onAbrirDependentes,
+    onAbrirCalendario,
+    onAbrirVacinas,
     mostrarConviteRegistro = true,
 }: Props) {
     return (
@@ -99,6 +105,7 @@ export default function DashboardScreen({
                     <NextVaccineCard
                         vaccine="Hepatite B"
                         days={15}
+                        onPress={onAbrirCalendario}
                     />
                 </View>
 
@@ -167,6 +174,18 @@ export default function DashboardScreen({
                     onNavigate={tab => {
                         if (tab === 'perfil') {
                             onAbrirPerfil();
+                        }
+
+                        if (tab === 'dependentes') {
+                            onAbrirDependentes();
+                        }
+
+                        if (tab === 'calendario') {
+                            onAbrirCalendario();
+                        }
+
+                        if (tab === 'vacinas') {
+                            onAbrirVacinas();
                         }
                     }} 
                 />

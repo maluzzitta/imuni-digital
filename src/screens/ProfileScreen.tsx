@@ -8,6 +8,9 @@ import { colors } from '../theme/colors';
 
 type Props = {
     onInicio: () => void;
+    onAbrirDependentes: () => void;
+    onAbrirCalendario: () => void;
+    onAbrirVacinas: () => void;
 };
 
 const usuarioExemplo = {
@@ -24,7 +27,7 @@ const informacoes = [
     { label: 'SEXO', value: usuarioExemplo.sexo },
 ];
 
-export default function ProfileScreen({ onInicio }: Props) {
+export default function ProfileScreen({ onInicio, onAbrirDependentes, onAbrirCalendario, onAbrirVacinas }: Props) {
     return (
         <SafeAreaProvider>
             <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -83,6 +86,18 @@ export default function ProfileScreen({ onInicio }: Props) {
                         onNavigate={tab => {
                             if (tab === 'inicio') {
                                 onInicio();
+                            }
+
+                            if (tab === 'dependentes') {
+                                onAbrirDependentes();
+                            }
+
+                            if (tab === 'calendario') {
+                                onAbrirCalendario();
+                            }
+                            
+                            if (tab === 'vacinas') {
+                                onAbrirVacinas();
                             }
                         }}
                     />
