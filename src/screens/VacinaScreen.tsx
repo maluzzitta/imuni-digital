@@ -109,6 +109,8 @@ export default function VacinasScreen({
                             <View style={{ width: 44 }} />
                         </View>
 
+                        
+
                         <AuthField
                             label="NOME DA VACINA"
                             value={nome}
@@ -186,11 +188,17 @@ export default function VacinasScreen({
                             <Text style={styles.scanText}>ESCANEAMENTO</Text>
                         </Pressable>
 
+                        <Text style={styles.explanationText}>
+                            Nesta página você poderá cadastrar as vacinas aplicadas no dia.
+                        </Text>
+
                         <PrimaryButton
                             label="Salvar Vacina"
                             onPress={onSalvar ? enviarFormulario : undefined}
                             style={styles.saveButton}
                         />
+
+                        
                     </ScrollView>
                 </KeyboardAvoidingView>
 
@@ -412,5 +420,12 @@ const styles = StyleSheet.create({
         color: colors.text,
         fontSize: 16,
         fontWeight: '700',
+    },
+
+    explanationText: {
+        color: colors.muted,
+        fontSize: 13,
+        marginTop:25,
+        textAlign: 'center',
     },
 });

@@ -4,6 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft, ChevronRight, Menu } from 'lucide-react-native';
 
 import { BottomBar } from '../components/BottomBar';
+import { AgendamentoForm } from '../components/AgendamentoForm';
 import { colors } from '../theme/colors';
 
 type Props = {
@@ -39,9 +40,9 @@ const meses = [
 const diasSemana = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 const pessoas = [
-    { nome: 'Você', cor: '#52B52A' },
-    { nome: 'Ana', cor: '#BD2200' },
-    { nome: 'José', cor: '#FFDD1C' },
+    { id: 'usuario', nome: 'Você', cor: '#52B52A' },
+    { id: 'ana', nome: 'Ana', cor: '#BD2200' },
+    { id: 'jose', nome: 'José', cor: '#FFDD1C' },
 ];
 
 // compara apenas o dia, o mês e o ano, ignorando o horário.
@@ -136,7 +137,9 @@ export default function CalendarioScreen({
     const [diaSelecionado, setDiaSelecionado] = useState<Date | null>(null);
     const [anosAbertos, setAnosAbertos] = useState(false);
     const [inicioAnos, setInicioAnos] = useState(hoje.getFullYear() - 5);
-    const [eventos] = useState(() => criarEventosExemplo(hoje));
+    const [eventos, setEventos] = useState(
+        () => criarEventosExemplo(hoje),
+    );
 
     const ano = mesVisivel.getFullYear();
     const mes = mesVisivel.getMonth();
@@ -205,6 +208,8 @@ export default function CalendarioScreen({
                         <Text style={styles.pageTitle}>Calendário</Text>
                         <View style={{ width: 44 }} />
                     </View>
+
+                    
 
                     <View style={styles.calendar}>
                         <View style={styles.monthHeader}>
@@ -359,6 +364,25 @@ export default function CalendarioScreen({
                                     </View>
                                 ))
                             )}
+
+                            <AgendamentoForm
+                                key={diaSelecionado.getTime()}
+                                data={diaSelecionado}
+                                pessoas={pessoas}
+                                onAdicionar={(pessoa, vacina) => {
+                                    // Adiciona ao calendário local e mantém os outros eventos.
+                                    setEventos(anteriores => [
+                                        ...anteriores,
+                                        {
+                                            id: `agendamento-${Date.now()}-${Math.random()}`,
+                                            pessoa: pessoa.nome,
+                                            vacina,
+                                            data: new Date(diaSelecionado.getTime()),
+                                            cor: pessoa.cor,
+                                        },
+                                    ]);
+                                }}
+                            />
                         </View>
                     )}
 
@@ -392,8 +416,8 @@ export default function CalendarioScreen({
                         )}
                     </View>
 
-                    <Text style={styles.exampleNote}>
-                        Dados de exemplo para visualizar o calendário.
+                    <Text style={styles.explanationText}>
+                        Nesta página estão localizadas suas vacinas e de seus dependentes.
                     </Text>
                 </ScrollView>
 
@@ -707,6 +731,9 @@ const styles = StyleSheet.create({
         color: colors.muted,
         fontSize: 14,
         lineHeight: 21,
+        marginBottom: 10,
+        marginTop:3,
+        marginLeft:5,
     },
 
     exampleNote: {
@@ -753,5 +780,12 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         marginTop: 12,
+    },
+
+    explanationText: {
+        color: colors.muted,
+        fontSize: 13,
+        marginTop:25,
+        textAlign: 'center',
     },
 });

@@ -7,6 +7,7 @@ import { ArrowRight, Bell } from 'lucide-react-native';
 import { DependenteCard} from '../components/DependenteCard';
 import { BottomBar } from '../components/BottomBar';
 import { ProximaVacinaCard } from '../components/ProximaVacinaCard';
+import type { DependenteSelecionado } from './PerfilDependenteScreen';
 
 type Props = {
   onRegistrarVacinas: () => void;
@@ -16,6 +17,7 @@ type Props = {
   onAbrirVacinas: () => void;
   onAdicionarDependente: () => void;
   mostrarConviteRegistro?: boolean;
+  onAbrirDependente: (dependente: DependenteSelecionado) => void;
 };
 
 const dependentesExemplo = [
@@ -43,6 +45,7 @@ export default function DashboardScreen({
     onAbrirVacinas,
     onAdicionarDependente,
     mostrarConviteRegistro = true,
+    onAbrirDependente,
 }: Props) {
     return (
         <SafeAreaProvider>
@@ -146,6 +149,14 @@ export default function DashboardScreen({
                                 vaccine={dependente.vaccine}
                                 days={dependente.days}
                                 color={dependente.color}
+                                onPress={() => {
+                                    // Converte os nomes usados no card para os dados do perfil.
+                                    onAbrirDependente({
+                                        id: dependente.id,
+                                        nome: dependente.name,
+                                        cor: dependente.color,
+                                    });
+                                }}
                             />
                         ))}
                     </ScrollView>

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react-native';
 
 import { colors } from '../theme/colors';
+import { AgendamentoForm } from '../components/AgendamentoForm';
 
 // Identifica qual dependente estamos visualizando.
 export type DependenteSelecionado = {
@@ -20,6 +21,7 @@ type Props = {
     onAbrirVacinas: () => void;
     onAbrirPerfil: () => void;
     onRegistrarVacinas?: (dependenteId: string) => void;
+    totalVacinas?: number;
 };
 
 const meses = [
@@ -39,7 +41,7 @@ function mesmoDia(a: Date, b: Date) {
     );
 }
 
-export default function DependenteScreen({
+export default function PerfilDependenteScreen({
     dependente,
     onVoltar,
     onInicio,
@@ -47,6 +49,7 @@ export default function DependenteScreen({
     onAbrirVacinas,
     onAbrirPerfil,
     onRegistrarVacinas,
+    totalVacinas,
 }: Props) {
     const [hoje] = useState(() => new Date());
 
@@ -57,7 +60,7 @@ export default function DependenteScreen({
     const [diaSelecionado, setDiaSelecionado] = useState<Date | null>(null);
 
     // Exemplos para visualizar a tela. Não são registros reais.
-    const [eventosExemplo] = useState(() => [
+    const [eventosExemplo, setEventosExemplo] = useState(() => [
         {
             id: 'exemplo-ana',
             dependenteId: 'ana',
@@ -210,6 +213,8 @@ export default function DependenteScreen({
                         CALENDÁRIO DE VACINAS
                     </Text>
 
+                    
+
                     <View style={styles.calendar}>
                         <View style={styles.monthHeader}>
                             <Pressable
@@ -333,12 +338,52 @@ export default function DependenteScreen({
                                     </View>
                                 ))
                             )}
+
+                            <AgendamentoForm
+                                key={`${dependente.id}-${diaSelecionado.getTime()}`}
+                                data={diaSelecionado}
+                                pessoas={[dependente]}
+                                onAdicionar={(pessoa, vacina) => {
+                                    // Vincula o agendamento ao ID deste dependente.
+                                    setEventosExemplo(anteriores => [
+                                        ...anteriores,
+                                        {
+                                            id: `agendamento-${Date.now()}-${Math.random()}`,
+                                            dependenteId: pessoa.id,
+                                            vacina,
+                                            data: new Date(diaSelecionado.getTime()),
+                                        },
+                                    ]);
+                                }}
+                            />
                         </View>
                     )}
 
-                    <Text style={styles.exampleNote}>
-                        Dados de exemplo para visualizar a tela.
-                    </Text>
+                    {/* Total de vacinas registradas para este dependente. */}
+                    <View style={styles.totalCard}>
+                        <View
+                            style={[
+                                styles.totalBadge,
+                                { backgroundColor: `${dependente.cor}25` },
+                            ]}
+                        >
+                            <Text style={styles.totalNumber}>
+                                {totalVacinas ?? '—'}
+                            </Text>
+                        </View>
+
+                        <View style={styles.totalInformation}>
+                            <Text style={styles.totalTitle}>
+                                Vacinas registradas
+                            </Text>
+
+                            <Text style={styles.subtitle}>
+                                {totalVacinas === undefined
+                                    ? 'Quantidade ainda não carregada.'
+                                    : `No histórico de ${dependente.nome}.`}
+                            </Text>
+                        </View>
+                    </View>
                 </ScrollView>
             </SafeAreaView>
         </View>
@@ -348,7 +393,7 @@ export default function DependenteScreen({
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#e7f7f2',
+        backgroundColor: '#f0f5eb',
     },
 
     body: {
@@ -560,8 +605,48 @@ const styles = StyleSheet.create({
 
     exampleNote: {
         color: colors.muted,
-        fontSize: 12,
-        textAlign: 'center',
+        fontSize: 14,
+        lineHeight: 21,
+        marginBottom: 10,
+        marginTop:3,
+        marginLeft:5,
+    },
+
+    totalCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
         marginTop: 16,
+        padding: 18,
+        borderRadius: 20,
+        backgroundColor: colors.back,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+
+    totalBadge: {
+        minWidth: 56,
+        minHeight: 40,
+        padding: 10,
+        borderRadius: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+
+    totalNumber: {
+        color: colors.ink,
+        fontSize: 26,
+        fontWeight: '700',
+    },
+
+    totalInformation: {
+        flex: 1,
+    },
+
+    totalTitle: {
+        color: colors.ink,
+        fontSize: 16,
+        fontWeight: '700',
+        marginBottom: 4,
     },
 });

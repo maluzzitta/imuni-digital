@@ -68,6 +68,10 @@ export default function App() {
         onAbrirCalendario={() => setTelaAtual('calendario')}
         onAbrirVacinas={() => setTelaAtual('vacinas')}
         onAdicionarDependente={() => setTelaAtual('cadastroDependente')}
+        onAbrirDependente={dependente => {
+          setDependenteSelecionado(dependente);
+          setTelaAtual('perfilDependente');
+        }}
       />
     );
   }
@@ -143,9 +147,10 @@ export default function App() {
             onAbrirCalendario={() => setTelaAtual('calendario')}
             onAbrirVacinas={() => setTelaAtual('vacinas')}
             onAbrirPerfil={() => setTelaAtual('perfil')}
+            totalVacinas={8} // Número fictício para testar o layout.
         />
     );
   }
 
   return null;
-}
+} 
