@@ -11,7 +11,6 @@ import { BottomBar } from '../components/BottomBar';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { colors } from '../theme/colors';
 
-// Dados que serão entregues à futura integração de cadastro.
 export type DadosDependente = {
     nome: string;
     nascimento: string;
@@ -41,9 +40,11 @@ const parentescos = [
 const paleta = [
     { nome: 'Vermelho', valor: '#BD2200' },
     { nome: 'Amarelo', valor: '#FFDD1C' },
-    { nome: 'Azul', valor: '#4391F0' },
+    { nome: 'Laranja', valor: '#ED8005' },
+    { nome: 'Verde-agua', valor: '#13EBB5' },
+    { nome: 'Azul', valor: '#058CED' },
     { nome: 'Roxo', valor: '#9365CC' },
-    { nome: 'Rosa', valor: '#E879AE' }
+    { nome: 'Rosa', valor: '#ED0566' }
 ];
 
 export default function CadastroDependenteScreen({
@@ -532,7 +533,7 @@ const styles = StyleSheet.create({
     },
 
     manualButtonText: {
-        color: colors.primary,
+        color: '#1E5F46',
         fontSize: 15,
         fontWeight: '600',
         textDecorationLine: 'underline',

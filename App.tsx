@@ -7,13 +7,20 @@ import DependentesScreen from './src/screens/DependentesScreen';
 import CalendarioScreen from './src/screens/CalendarioScreen';
 import VacinasScreen from './src/screens/VacinaScreen';
 import CadastroDependenteScreen from './src/screens/CadastroDependenteScreen';
+import PerfilDependenteScreen from './src/screens/PerfilDependenteScreen';
+
+import type { DependenteSelecionado } from './src/screens/PerfilDependenteScreen';
 
 export default function App() {
   // controla qual tela está visível ('auth', 'registro', 'dashboard')
-  const [telaAtual, setTelaAtual] = useState<'auth' | 'registro' | 'dashboard'| 'perfil'| 'dependentes'| 'calendario'| 'vacinas'| 'cadastroDependente'>('auth');
+  const [telaAtual, setTelaAtual] = useState<'auth' | 'registro' | 'dashboard'| 'perfil'| 'dependentes'| 'calendario'| 'vacinas'| 'cadastroDependente'| 'perfilDependente'>('auth');
 
   // controla se o botão de "a seus registros" aparece no dashboard ou não
   const [mostrarConvite, setMostrarConvite] = useState(true);
+
+  // Guarda a pessoa escolhida antes de abrir a página individual.
+  const [dependenteSelecionado, setDependenteSelecionado] =
+    useState<DependenteSelecionado | null>(null);
 
   // cenário 1: quando o login dá certo (entra direto no dashboard com convite)
   const handleLoginSucesso = () => {
@@ -60,6 +67,7 @@ export default function App() {
         onAbrirDependentes={() => setTelaAtual('dependentes')}
         onAbrirCalendario={() => setTelaAtual('calendario')}
         onAbrirVacinas={() => setTelaAtual('vacinas')}
+        onAdicionarDependente={() => setTelaAtual('cadastroDependente')}
       />
     );
   }
@@ -83,6 +91,10 @@ export default function App() {
               onAbrirCalendario={() => setTelaAtual('calendario')}
               onAbrirVacinas={() => setTelaAtual('vacinas')}
               onAdicionarDependente={() => setTelaAtual('cadastroDependente')}
+              onAbrirDependente={dependente => {
+                setDependenteSelecionado(dependente);
+                setTelaAtual('perfilDependente');
+              }}
           />
       );
   }
@@ -116,6 +128,20 @@ export default function App() {
             onAbrirCalendario={() => setTelaAtual('calendario')}
             onAbrirVacinas={() => setTelaAtual('vacinas')}
             onAbrirDependentes={() => setTelaAtual('dependentes')}
+            onAbrirPerfil={() => setTelaAtual('perfil')}
+        />
+    );
+  }
+
+  if (telaAtual === 'perfilDependente' && dependenteSelecionado) {
+    return (
+        <PerfilDependenteScreen
+            key={dependenteSelecionado.id}
+            dependente={dependenteSelecionado}
+            onVoltar={() => setTelaAtual('dependentes')}
+            onInicio={() => setTelaAtual('dashboard')}
+            onAbrirCalendario={() => setTelaAtual('calendario')}
+            onAbrirVacinas={() => setTelaAtual('vacinas')}
             onAbrirPerfil={() => setTelaAtual('perfil')}
         />
     );

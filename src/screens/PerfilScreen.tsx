@@ -18,6 +18,7 @@ const usuarioExemplo = {
     email: 'nome.usuario@email.com',
     nascimento: '01/01/1990',
     sexo: 'Feminino',
+    senha: '••••••••',
 };
 
 const informacoes = [
@@ -25,6 +26,7 @@ const informacoes = [
     { label: 'EMAIL', value: usuarioExemplo.email },
     { label: 'DATA DE NASCIMENTO', value: usuarioExemplo.nascimento },
     { label: 'SEXO', value: usuarioExemplo.sexo },
+    { label: 'SENHA', value: '••••••••' },
 ];
 
 export default function PerfilScreen({ onInicio, onAbrirDependentes, onAbrirCalendario, onAbrirVacinas }: Props) {

@@ -5,6 +5,7 @@ import { ChevronRight, Menu } from 'lucide-react-native';
 import { BottomBar } from '../components/BottomBar';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { colors } from '../theme/colors';
+import type { DependenteSelecionado } from './PerfilDependenteScreen';
 
 type Props = {
     onInicio: () => void;
@@ -12,6 +13,7 @@ type Props = {
     onAbrirCalendario: () => void;
     onAbrirVacinas: () => void;
     onAdicionarDependente: () => void;
+    onAbrirDependente: (dependente: DependenteSelecionado) => void;
 };
 
 // exemplos FAZER LÓGICA
@@ -40,6 +42,7 @@ export default function DependentesScreen({
     onAbrirCalendario,
     onAbrirVacinas,
     onAdicionarDependente,
+    onAbrirDependente,
 }: Props) {
     return (
         <SafeAreaProvider>
@@ -61,8 +64,8 @@ export default function DependentesScreen({
                     {/* LISTA FAZER LOGICA */}
                     <View style={styles.list}>
                         {dependentesExemplo.map(dependente => (
-                            <Pressable key={dependente.id} disabled  accessibilityRole="button"
-                                accessibilityState={{ disabled: true }}
+                            <Pressable key={dependente.id} accessibilityRole="button"
+                                onPress={() => onAbrirDependente(dependente)}
                                 accessibilityLabel={
                                     `${dependente.nome}, ${dependente.parentesco}, ` +
                                     `${dependente.idade} ${

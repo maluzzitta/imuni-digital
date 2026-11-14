@@ -14,6 +14,7 @@ type Props = {
   onAbrirDependentes: () => void;
   onAbrirCalendario: () => void;
   onAbrirVacinas: () => void;
+  onAdicionarDependente: () => void;
   mostrarConviteRegistro?: boolean;
 };
 
@@ -40,6 +41,7 @@ export default function DashboardScreen({
     onAbrirDependentes,
     onAbrirCalendario,
     onAbrirVacinas,
+    onAdicionarDependente,
     mostrarConviteRegistro = true,
 }: Props) {
     return (
@@ -151,9 +153,11 @@ export default function DashboardScreen({
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="Adicionar dependentes"
-                        disabled
-                        accessibilityState={{ disabled: true }}
-                        style={styles.registerCard}>
+                        onPress={onAdicionarDependente}
+                        style={({ pressed }) => [
+                            styles.registerCard,
+                            pressed && styles.pressed,
+                        ]}>
                         <View style={styles.registerTextContainer}>
                             <Text style={styles.registerTitle}>
                                 Adicionar dependentes

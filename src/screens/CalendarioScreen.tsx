@@ -39,7 +39,7 @@ const meses = [
 const diasSemana = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 const pessoas = [
-    { nome: 'Você', cor: '#1E5F46' },
+    { nome: 'Você', cor: '#52B52A' },
     { nome: 'Ana', cor: '#BD2200' },
     { nome: 'José', cor: '#FFDD1C' },
 ];
@@ -94,7 +94,7 @@ function criarEventosExemplo(hoje: Date): Evento[] {
             pessoa: 'Você',
             vacina: 'Hepatite B',
             data: daquiADias(15),
-            cor: '#1E5F46',
+            cor: '#52B52A',
         },
         {
             id: 'ana-hpv',
@@ -637,7 +637,7 @@ const styles = StyleSheet.create({
     },
 
     indicator: {
-        width: 8,
+        width: 17,
         height: 4,
         borderRadius: 2,
     },
