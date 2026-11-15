@@ -16,6 +16,7 @@ export function GoogleLoginButton({ onPress }: Props) {
         <View style={styles.line} />
       </View>
 
+      {/* AUTH (Carol): conectar onPress ao fluxo de autenticação OAuth do Google. */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Continuar com Google"

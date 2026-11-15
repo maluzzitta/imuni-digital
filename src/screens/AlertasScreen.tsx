@@ -201,7 +201,7 @@ function textoDoLembrete(item: Notificacao) {
     return `Daqui a ${diasAteVacina} dias, dia ${dataFormatada}, ${sujeito} a vacina ${item.vacina}.`;
 }
 
-// Exemplos de lembretes para visualizar os diferentes períodos do histórico.
+// BANCO (Carol): substituir estes exemplos pelo histórico de lembretes do usuário.
 const notificacoesExemplo: Notificacao[] = [
     criarLembreteExemplo('bcg-hoje', 'Dose Única: BCG', 'Você', 'BCG', 0, 1, 'Disponível na UBS Estrada das Lágrimas'),
     criarLembreteExemplo('hepatite-ontem', 'Hepatite B: 1ª Dose', 'Você', 'Hepatite B', 1, 8),

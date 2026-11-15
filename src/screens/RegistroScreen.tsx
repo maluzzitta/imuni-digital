@@ -37,6 +37,7 @@ export default function RegistroScreen({ onVoltar, onIrParaDashboard }: Props) {
         console.log(textoSimulado);
         Alert.alert("Sucesso (Simulação)", "Caderneta lida com sucesso! Verifique o console.");
 
+        // BANCO (Carol): após a leitura real, salvar os dados extraídos como registros de vacina.
         // muda para true pois a leitura deu certo
         setVacinaLida(true);
         return;

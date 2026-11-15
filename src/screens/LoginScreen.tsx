@@ -47,6 +47,7 @@ export default function LoginScreen({ onEntrar }: Props) {
             setCarregando(false);
         }
 
+        // BANCO (Carol): após autenticar, carregar os dados do perfil antes de abrir o dashboard.
         // Só executa depois que o Firebase confirma o login.
         setSenha('');
         onEntrar();

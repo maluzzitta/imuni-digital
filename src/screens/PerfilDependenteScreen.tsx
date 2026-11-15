@@ -59,7 +59,7 @@ export default function PerfilDependenteScreen({
 
     const [diaSelecionado, setDiaSelecionado] = useState<Date | null>(null);
 
-    // Exemplos para visualizar a tela. Não são registros reais.
+    // BANCO (Carol): carregar os agendamentos deste dependente; os itens atuais são exemplos.
     const [eventosExemplo, setEventosExemplo] = useState(() => [
         {
             id: 'exemplo-ana',

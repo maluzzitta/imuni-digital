@@ -21,6 +21,7 @@ type Props = {
   onAbrirAlertas: () => void;
 };
 
+// BANCO (Carol): trocar estes exemplos pela lista de dependentes do usuário autenticado.
 const dependentesExemplo = [
   {
     id: 'ana',

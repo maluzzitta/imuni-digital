@@ -72,6 +72,7 @@ export default function VacinasScreen({
 
     // entrega os campos para a futura integração de salvamento.
     function enviarFormulario() {
+        // BANCO (Carol): gravar a vacina aplicada e associá-la ao usuário ou dependente escolhido.
         onSalvar?.({
             nome: nome.trim(),
             fabricante: fabricante.trim(),

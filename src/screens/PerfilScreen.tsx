@@ -13,6 +13,7 @@ type Props = {
     onAbrirVacinas: () => void;
 };
 
+// BANCO (Carol): preencher os dados do perfil usando o UID do usuário autenticado.
 const usuarioExemplo = {
     nome: 'Nome usuário',
     email: 'nome.usuario@email.com',
@@ -21,6 +22,7 @@ const usuarioExemplo = {
     senha: '••••••••',
 };
 
+// A senha não deve ser carregada do Firestore; a alteração pertence ao Firebase Auth.
 const informacoes = [
     { label: 'NOME', value: usuarioExemplo.nome },
     { label: 'EMAIL', value: usuarioExemplo.email },

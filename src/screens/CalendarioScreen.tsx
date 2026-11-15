@@ -137,6 +137,7 @@ export default function CalendarioScreen({
     const [diaSelecionado, setDiaSelecionado] = useState<Date | null>(null);
     const [anosAbertos, setAnosAbertos] = useState(false);
     const [inicioAnos, setInicioAnos] = useState(hoje.getFullYear() - 5);
+    // BANCO (Carol): carregar agendamentos salvos; por enquanto são dados de exemplo locais.
     const [eventos, setEventos] = useState(
         () => criarEventosExemplo(hoje),
     );
@@ -370,7 +371,7 @@ export default function CalendarioScreen({
                                 data={diaSelecionado}
                                 pessoas={pessoas}
                                 onAdicionar={(pessoa, vacina) => {
-                                    // Adiciona ao calendário local e mantém os outros eventos.
+                                    // BANCO (Carol): salvar este agendamento; hoje ele existe só no estado local.
                                     setEventos(anteriores => [
                                         ...anteriores,
                                         {

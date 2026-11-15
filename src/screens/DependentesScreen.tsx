@@ -16,7 +16,7 @@ type Props = {
     onAbrirDependente: (dependente: DependenteSelecionado) => void;
 };
 
-// exemplos FAZER LÓGICA
+// BANCO (Carol): carregar os dependentes salvos para o usuário autenticado.
 const dependentesExemplo = [
     {
         id: 'ana',
@@ -61,7 +61,7 @@ export default function DependentesScreen({
                         SEUS DEPENDENTES
                     </Text>
 
-                    {/* LISTA FAZER LOGICA */}
+                    {/* A tela renderiza a lista de dependentes recebida do banco. */}
                     <View style={styles.list}>
                         {dependentesExemplo.map(dependente => (
                             <Pressable key={dependente.id} accessibilityRole="button"

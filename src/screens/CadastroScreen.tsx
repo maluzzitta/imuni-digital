@@ -51,6 +51,7 @@ export default function CadastroScreen({ onRegistrarVacinas, onCadastrar }: Prop
   },
 });
 
+  // AUTH/BANCO (Carol): conectar os campos à criação da conta e ao perfil do usuário.
   return (
     <View>
       <AuthField

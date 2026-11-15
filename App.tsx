@@ -31,6 +31,7 @@ export default function App() {
 
   // cenário 2: quando o cadastro dá certo (vai para a tela de escanear a caderneta)
   const handleCadastroSucesso = () => {
+    // AUTH/BANCO (Carol): criar a conta e salvar o perfil antes de avançar para o registro.
     setTelaAtual('registro');
   };
 
@@ -117,6 +118,7 @@ export default function App() {
   }
 
   if (telaAtual === 'vacinas') {
+    // BANCO (Carol): passar onSalvar para gravar os dados enviados pelo formulário.
     return (
         <VacinasScreen
             onInicio={() => setTelaAtual('dashboard')}
@@ -128,6 +130,7 @@ export default function App() {
   }
 
   if (telaAtual === 'cadastroDependente') {
+    // BANCO (Carol): passar onSalvar para persistir o cadastro do dependente.
     return (
         <CadastroDependenteScreen
             onInicio={() => setTelaAtual('dashboard')}
@@ -140,6 +143,7 @@ export default function App() {
   }
 
   if (telaAtual === 'perfilDependente' && dependenteSelecionado) {
+    // BANCO (Carol): buscar o total de vacinas deste dependente em vez do número de exemplo.
     return (
         <PerfilDependenteScreen
             key={dependenteSelecionado.id}
@@ -155,6 +159,7 @@ export default function App() {
   }
 
   if (telaAtual === 'alertas') {
+    // BANCO (Carol): buscar o histórico e enviá-lo pela propriedade notificacoes.
     return (
         <AlertasScreen
             onInicio={() => setTelaAtual('dashboard')}
@@ -167,4 +172,4 @@ export default function App() {
   }
 
   return null;
-} 
+}

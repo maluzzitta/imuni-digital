@@ -106,6 +106,7 @@ export default function CadastroDependenteScreen({
             return;
         }
 
+        // BANCO (Carol): conectar este callback à gravação do novo dependente no Firestore.
         onSalvar?.({
             nome: nome.trim(),
             nascimento,
