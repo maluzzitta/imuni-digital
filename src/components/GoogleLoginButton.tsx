@@ -1,5 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme/colors';
 
 type Props = {
@@ -25,6 +24,12 @@ export function GoogleLoginButton({ onPress }: Props) {
         onPress={onPress}
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}
       >
+        <Image
+          source={require('../../assets/images/logo google.png')}
+          style={styles.googleLogo}
+          resizeMode="contain"
+          accessibilityLabel="Google"
+        />
         <Text style={styles.label}>Continuar com Google</Text>
       </Pressable>
     </View>
@@ -35,7 +40,7 @@ const styles = StyleSheet.create({
   container: {
     marginTop: 24,
     gap: 20,
-    alignItems: 'center'
+    alignItems: 'center',
   },
 
   divider: {
@@ -64,7 +69,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 24,
-    backgroundColor: colors.white
+    backgroundColor: colors.white,
+    flexDirection: 'row',
+    gap: 10,
   },
 
   label: {
@@ -75,5 +82,10 @@ const styles = StyleSheet.create({
 
   pressed: {
     opacity: 0.75,
+  },
+
+  googleLogo: {
+    width: 20,
+    height: 20,
   },
 });

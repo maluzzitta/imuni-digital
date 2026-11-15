@@ -22,7 +22,6 @@ type Props = {
     onAbrirCalendario: () => void;
     onAbrirDependentes: () => void;
     onAbrirPerfil: () => void;
-    // serão conectadas quando integrarmos o formulário.
     onEscanear?: () => void;
     onSalvar?: (dados: RegistroVacina) => void;
 };
@@ -188,9 +187,7 @@ export default function VacinasScreen({
                             <Text style={styles.scanText}>ESCANEAMENTO</Text>
                         </Pressable>
 
-                        <Text style={styles.explanationText}>
-                            Nesta página você poderá cadastrar as vacinas aplicadas no dia.
-                        </Text>
+                        
 
                         <PrimaryButton
                             label="Salvar Vacina"
@@ -198,6 +195,10 @@ export default function VacinasScreen({
                             style={styles.saveButton}
                         />
 
+                        <Text style={styles.explanationText}>
+                            Nesta página você poderá registrar 
+                            as vacinas aplicadas no dia.
+                        </Text>
                         
                     </ScrollView>
                 </KeyboardAvoidingView>
@@ -425,7 +426,7 @@ const styles = StyleSheet.create({
     explanationText: {
         color: colors.muted,
         fontSize: 13,
-        marginTop:25,
+        marginTop: 20,
         textAlign: 'center',
     },
 });

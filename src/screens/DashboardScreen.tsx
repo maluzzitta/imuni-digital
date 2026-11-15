@@ -18,6 +18,7 @@ type Props = {
   onAdicionarDependente: () => void;
   mostrarConviteRegistro?: boolean;
   onAbrirDependente: (dependente: DependenteSelecionado) => void;
+  onAbrirAlertas: () => void;
 };
 
 const dependentesExemplo = [
@@ -46,6 +47,7 @@ export default function DashboardScreen({
     onAdicionarDependente,
     mostrarConviteRegistro = true,
     onAbrirDependente,
+    onAbrirAlertas
 }: Props) {
     return (
         <SafeAreaProvider>
@@ -117,8 +119,7 @@ export default function DashboardScreen({
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Alertas e lembretes"
-                    accessibilityState={{ disabled: true }}
-                    disabled
+                    onPress={onAbrirAlertas}
                     style={styles.alertCard}
                 >
                     <View style={styles.alertIcon}>
