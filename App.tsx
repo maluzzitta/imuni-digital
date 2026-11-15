@@ -2,36 +2,36 @@ import { useState } from 'react';
 import AuthScreen from './src/screens/AuthScreen';
 import RegistroScreen from './src/screens/RegistroScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
-import ProfileScreen from './src/screens/ProfileScreen';
+// Importações atualizadas com os novos nomes da equipe
+import PerfilScreen from './src/screens/ProfileScreen';
 import DependentesScreen from './src/screens/DependentesScreen';
-import CalendarScreen from './src/screens/CalendarScreen';
-import VacinasScreen from './src/screens/VacinaScreen';
+import CalendarioScreen from './src/screens/CalendarScreen';
+import VacinasScreen from './src/screens/VacinaScreen'; 
+import RegistroManualScreen from './src/screens/RegistroManualScreen';
 
 export default function App() {
-  // controla qual tela está visível ('auth', 'registro', 'dashboard')
-  const [telaAtual, setTelaAtual] = useState<'auth' | 'registro' | 'dashboard'| 'perfil'| 'dependentes'| 'calendario'| 'vacinas'>('auth');
+  const [telaAtual, setTelaAtual] = useState<'auth' | 'registro' | 'registro-manual' | 'dashboard'| 'perfil'| 'dependentes'| 'calendario'| 'vacinas'>('auth');
   
-  // controla se o botão de "a seus registros" aparece no dashboard ou não
   const [mostrarConvite, setMostrarConvite] = useState(true);
 
-  // cenário 1: quando o login dá certo (entra direto no dashboard com convite)
+  // MEMÓRIA DA NAVEGAÇÃO: Lembra de onde o utilizador veio antes de abrir o Registro
+  const [origemRegistro, setOrigemRegistro] = useState<'auth' | 'dashboard'>('auth');
+
   const handleLoginSucesso = () => {
     setMostrarConvite(true);
     setTelaAtual('dashboard');
   };
 
-  // cenário 2: quando o cadastro dá certo (vai para a tela de escanear a caderneta)
   const handleCadastroSucesso = () => {
+    setOrigemRegistro('auth'); // Veio do cadastro
     setTelaAtual('registro');
   };
 
-  // cenário 3:  sai da tela de registro para o dashboard (lógica do botão)
   const handleIrParaDashboard = (comConvite: boolean) => {
     setMostrarConvite(comConvite);
     setTelaAtual('dashboard');
   };
 
-  // renderização
   if (telaAtual === 'auth') {
     return (
       <AuthScreen 
@@ -44,8 +44,18 @@ export default function App() {
   if (telaAtual === 'registro') {
     return (
       <RegistroScreen 
-        onVoltar={() => setTelaAtual('auth')} 
-        onIrParaDashboard={handleIrParaDashboard} 
+        onVoltar={() => setTelaAtual(origemRegistro)} 
+        onIrParaDashboard={handleIrParaDashboard}
+        onAbrirRegistroManual={() => setTelaAtual('registro-manual')}
+      />
+    );
+  }
+
+  if (telaAtual === 'registro-manual') {
+    return (
+      <RegistroManualScreen
+        onVoltar={() => setTelaAtual('registro')}
+        onSalvarSucesso={handleIrParaDashboard}
       />
     );
   }
@@ -54,7 +64,10 @@ export default function App() {
     return (
       <DashboardScreen 
         mostrarConviteRegistro={mostrarConvite}
-        onRegistrarVacinas={() => setTelaAtual('registro')}
+        onRegistrarVacinas={() => {
+          setOrigemRegistro('dashboard'); // Veio do dashboard
+          setTelaAtual('registro');
+        }}
         onAbrirPerfil={() => setTelaAtual('perfil')}
         onAbrirDependentes={() => setTelaAtual('dependentes')}
         onAbrirCalendario={() => setTelaAtual('calendario')}
@@ -65,7 +78,7 @@ export default function App() {
 
   if (telaAtual === 'perfil') {
     return (
-        <ProfileScreen
+        <PerfilScreen
             onInicio={() => setTelaAtual('dashboard')}
             onAbrirDependentes={() => setTelaAtual('dependentes')}
             onAbrirCalendario={() => setTelaAtual('calendario')}
@@ -87,7 +100,7 @@ export default function App() {
 
   if (telaAtual === 'calendario') {
     return (
-        <CalendarScreen
+        <CalendarioScreen
             onInicio={() => setTelaAtual('dashboard')}
             onAbrirPerfil={() => setTelaAtual('perfil')}
             onAbrirDependentes={() => setTelaAtual('dependentes')}

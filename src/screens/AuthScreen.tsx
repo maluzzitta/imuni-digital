@@ -60,15 +60,15 @@ export default function AuthScreen({ onLoginSucesso, onCadastroSucesso }: Props)
 
             <View style={styles.forms}>
               <View style={mode !== 'login' && styles.hidden}>
-                {/* svisa o App.tsx que o login deu certo */}
+                {/* avisa o App.tsx que o login deu certo */}
                 <LoginScreen onEntrar={onLoginSucesso} />
               </View>
 
               <View style={mode !== 'cadastro' && styles.hidden}>
-                {/* avisa o App.tsx se o usuário quer escanear (onRegistrarVacinas) ou pular direto (onCadastrar) */}
+                {/* Agora sim, após o cadastro, ele muda a aba para o login! */}
                 <CadastroScreen 
-                  onRegistrarVacinas={onCadastroSucesso} 
-                  onCadastrar={onLoginSucesso} 
+                  onRegistrarVacinas={() => changeMode('login')} 
+                  onCadastrar={() => changeMode('login')} 
                 />
               </View>
             </View>

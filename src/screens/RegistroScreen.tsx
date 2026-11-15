@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View, Alert, ActivityIndicator } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 
 // importações do firebase
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../services/firebaseConfig';
+import { onAuthStateChanged } from 'firebase/auth';
 
 import { PrimaryButton } from '../components/PrimaryButton';
 import { colors } from '../theme/colors';
@@ -13,9 +14,21 @@ type Props = {
   onVoltar: () => void;
   // função que avisa o dashboard se deve mostrar o convite (registro de caderneta depois do cadastro)
   onIrParaDashboard: (mostrarConvite: boolean) => void;
+  onAbrirRegistroManual: () => void;
 };
 
-export default function RegistroScreen({ onVoltar, onIrParaDashboard }: Props) {
+export default function RegistroScreen({ onVoltar, onIrParaDashboard, onAbrirRegistroManual }: Props) {
+  // O espião agora está no lugar certo, dentro da função única!
+  const [usuarioLogado, setUsuarioLogado] = useState<any>(null);
+  
+
+  useEffect(() => {
+    const inscrito = onAuthStateChanged(auth, (user) => {
+      setUsuarioLogado(user);
+    });
+    return () => inscrito();
+  }, []);
+
   const [imagemTirada, setImagemTirada] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   // estado para saber se o utilizador já leu uma vacina
@@ -34,16 +47,17 @@ export default function RegistroScreen({ onVoltar, onIrParaDashboard }: Props) {
       if (!USAR_API_REAL) {
         await new Promise(resolve => setTimeout(resolve, 2000));
         
-        const usuarioAtual = auth.currentUser;
-        if (!usuarioAtual) {
-          Alert.alert("Erro", "Nenhum utilizador logado.");
+        // Agora usamos a variável do nosso espião que esperou a memória carregar
+        if (!usuarioLogado) {
+          Alert.alert("Aguarde", "Carregando a sua sessão. Tente clicar novamente em um segundo.");
+          setCarregando(false);
           return;
         }
 
         // pacote de dados - walter
         const dadosVacina = {
-          pessoaId: usuarioAtual.uid,          // UID do titular
-          responsavelUID: usuarioAtual.uid,    // UID do responsável (titular)
+          pessoaId: usuarioLogado.uid,         // Usa o uid do utilizador confirmado
+          responsavelUID: usuarioLogado.uid,
           tipo: "usuario",                     // Por enquanto é o titular
           vacinaId: "Hepatite B",              // Nome extraído da vacina
           dose: 1,                             // Opcional/Fixo por agora
@@ -119,7 +133,9 @@ export default function RegistroScreen({ onVoltar, onIrParaDashboard }: Props) {
 
   // função que ocorrerá ao clicar no texto de registro manual
   const abrirRegistroManual = () => {
-    Alert.alert("Registro Manual", "Formulário de digitação manual será aberto aqui.");
+    onAbrirRegistroManual();
+
+    return;
   };
 
   return (
