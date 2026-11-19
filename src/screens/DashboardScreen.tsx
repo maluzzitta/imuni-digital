@@ -14,7 +14,7 @@ type Props = {
   onAbrirPerfil: () => void;
   onAbrirDependentes: () => void;
   onAbrirCalendario: () => void;
-  onAbrirVacinas: () => void;
+  onAbrirHistorico: () => void;
   onAdicionarDependente: () => void;
   mostrarConviteRegistro?: boolean;
   onAbrirDependente: (dependente: DependenteSelecionado) => void;
@@ -44,7 +44,7 @@ export default function DashboardScreen({
     onAbrirPerfil,
     onAbrirDependentes,
     onAbrirCalendario,
-    onAbrirVacinas,
+    onAbrirHistorico,
     onAdicionarDependente,
     mostrarConviteRegistro = true,
     onAbrirDependente,
@@ -201,8 +201,8 @@ export default function DashboardScreen({
                             onAbrirCalendario();
                         }
 
-                        if (tab === 'vacinas') {
-                            onAbrirVacinas();
+                        if (tab === 'historico') {
+                            onAbrirHistorico();
                         }
                     }} 
                 />

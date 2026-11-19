@@ -9,12 +9,13 @@ import VacinasScreen from './src/screens/VacinaScreen';
 import CadastroDependenteScreen from './src/screens/CadastroDependenteScreen';
 import PerfilDependenteScreen from './src/screens/PerfilDependenteScreen';
 import AlertasScreen from './src/screens/AlertasScreen';
+import HistoricoScreen from './src/screens/HistoricoScreen';
 
 import type { DependenteSelecionado } from './src/screens/PerfilDependenteScreen';
 
 export default function App() {
   // controla qual tela está visível ('auth', 'registro', 'dashboard')
-  const [telaAtual, setTelaAtual] = useState<'auth' | 'registro' | 'dashboard'| 'perfil'| 'dependentes'| 'calendario'| 'vacinas'| 'cadastroDependente'| 'perfilDependente' | 'alertas'>('auth');
+  const [telaAtual, setTelaAtual] = useState<'auth' | 'registro' | 'dashboard' | 'perfil' | 'dependentes' | 'calendario' | 'vacinas' | 'cadastroDependente' | 'perfilDependente' | 'alertas' | 'historico'>('auth');
 
   // controla se o botão de "a seus registros" aparece no dashboard ou não
   const [mostrarConvite, setMostrarConvite] = useState(true);
@@ -68,13 +69,13 @@ export default function App() {
         onAbrirPerfil={() => setTelaAtual('perfil')}
         onAbrirDependentes={() => setTelaAtual('dependentes')}
         onAbrirCalendario={() => setTelaAtual('calendario')}
-        onAbrirVacinas={() => setTelaAtual('vacinas')}
         onAdicionarDependente={() => setTelaAtual('cadastroDependente')}
         onAbrirDependente={dependente => {
           setDependenteSelecionado(dependente);
           setTelaAtual('perfilDependente');
         }}
         onAbrirAlertas={() => setTelaAtual('alertas')}
+        onAbrirHistorico={() => setTelaAtual('historico')}
       />
     );
   }
@@ -85,7 +86,7 @@ export default function App() {
             onInicio={() => setTelaAtual('dashboard')}
             onAbrirDependentes={() => setTelaAtual('dependentes')}
             onAbrirCalendario={() => setTelaAtual('calendario')}
-            onAbrirVacinas={() => setTelaAtual('vacinas')}
+            onAbrirHistorico={() => setTelaAtual('historico')}
         />
     );
   }
@@ -96,12 +97,12 @@ export default function App() {
               onInicio={() => setTelaAtual('dashboard')}
               onAbrirPerfil={() => setTelaAtual('perfil')}
               onAbrirCalendario={() => setTelaAtual('calendario')}
-              onAbrirVacinas={() => setTelaAtual('vacinas')}
               onAdicionarDependente={() => setTelaAtual('cadastroDependente')}
               onAbrirDependente={dependente => {
                 setDependenteSelecionado(dependente);
                 setTelaAtual('perfilDependente');
               }}
+              onAbrirHistorico={() => setTelaAtual('historico')}
           />
       );
   }
@@ -112,7 +113,7 @@ export default function App() {
             onInicio={() => setTelaAtual('dashboard')}
             onAbrirPerfil={() => setTelaAtual('perfil')}
             onAbrirDependentes={() => setTelaAtual('dependentes')}
-            onAbrirVacinas={() => setTelaAtual('vacinas')}
+            onAbrirHistorico={() => setTelaAtual('historico')}
         />
     );
   }
@@ -125,6 +126,7 @@ export default function App() {
             onAbrirCalendario={() => setTelaAtual('calendario')}
             onAbrirDependentes={() => setTelaAtual('dependentes')}
             onAbrirPerfil={() => setTelaAtual('perfil')}
+            onAbrirHistorico={() => setTelaAtual('historico')}
         />
     );
   }
@@ -135,7 +137,7 @@ export default function App() {
         <CadastroDependenteScreen
             onInicio={() => setTelaAtual('dashboard')}
             onAbrirCalendario={() => setTelaAtual('calendario')}
-            onAbrirVacinas={() => setTelaAtual('vacinas')}
+            onAbrirHistorico={() => setTelaAtual('historico')}
             onAbrirDependentes={() => setTelaAtual('dependentes')}
             onAbrirPerfil={() => setTelaAtual('perfil')}
         />
@@ -168,6 +170,14 @@ export default function App() {
             onAbrirVacinas={() => setTelaAtual('vacinas')}
             onAbrirDependentes={() => setTelaAtual('dependentes')}
         />
+    );
+  }
+
+  if (telaAtual === 'historico') {
+    return (
+      <HistoricoScreen
+        onVoltar={() => setTelaAtual('dashboard')}
+      />
     );
   }
 

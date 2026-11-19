@@ -10,7 +10,7 @@ type Props = {
     onInicio: () => void;
     onAbrirDependentes: () => void;
     onAbrirCalendario: () => void;
-    onAbrirVacinas: () => void;
+    onAbrirHistorico: () => void;
 };
 
 // BANCO (Carol): preencher os dados do perfil usando o UID do usuário autenticado.
@@ -31,7 +31,7 @@ const informacoes = [
     { label: 'SENHA', value: '••••••••' },
 ];
 
-export default function PerfilScreen({ onInicio, onAbrirDependentes, onAbrirCalendario, onAbrirVacinas }: Props) {
+export default function PerfilScreen({ onInicio, onAbrirDependentes, onAbrirCalendario, onAbrirHistorico }: Props) {
     return (
         <SafeAreaProvider>
             <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -96,8 +96,8 @@ export default function PerfilScreen({ onInicio, onAbrirDependentes, onAbrirCale
                                 onAbrirCalendario();
                             }
                             
-                            if (tab === 'vacinas') {
-                                onAbrirVacinas();
+                            if (tab === 'historico') {
+                                onAbrirHistorico();
                             }
                         }}
                     />

@@ -22,6 +22,7 @@ type Props = {
     onAbrirCalendario: () => void;
     onAbrirDependentes: () => void;
     onAbrirPerfil: () => void;
+    onAbrirHistorico: () => void;
     onEscanear?: () => void;
     onSalvar?: (dados: RegistroVacina) => void;
 };
@@ -41,6 +42,7 @@ export default function VacinasScreen({
     onAbrirCalendario,
     onAbrirDependentes,
     onAbrirPerfil,
+    onAbrirHistorico,
     onEscanear,
     onSalvar,
 }: Props) {
@@ -206,10 +208,11 @@ export default function VacinasScreen({
 
                 <SafeAreaView edges={['bottom']}>
                     <BottomBar
-                        activeTab="vacinas"
+                        activeTab="historico"
                         onNavigate={tab => {
                             if (tab === 'inicio') onInicio();
                             if (tab === 'calendario') onAbrirCalendario();
+                            if (tab === 'historico') onAbrirHistorico();
                             if (tab === 'dependentes') onAbrirDependentes();
                             if (tab === 'perfil') onAbrirPerfil();
                         }}

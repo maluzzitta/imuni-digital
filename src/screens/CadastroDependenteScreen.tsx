@@ -21,7 +21,7 @@ export type DadosDependente = {
 type Props = {
     onInicio: () => void;
     onAbrirCalendario: () => void;
-    onAbrirVacinas: () => void;
+    onAbrirHistorico: () => void;
     onAbrirDependentes: () => void;
     onAbrirPerfil: () => void;
     onSalvar?: (dados: DadosDependente) => void;
@@ -50,7 +50,7 @@ const paleta = [
 export default function CadastroDependenteScreen({
     onInicio,
     onAbrirCalendario,
-    onAbrirVacinas,
+    onAbrirHistorico,
     onAbrirDependentes,
     onAbrirPerfil,
     onSalvar,
@@ -254,7 +254,7 @@ export default function CadastroDependenteScreen({
                         onNavigate={tab => {
                             if (tab === 'inicio') onInicio();
                             if (tab === 'calendario') onAbrirCalendario();
-                            if (tab === 'vacinas') onAbrirVacinas();
+                            if (tab === 'historico') onAbrirHistorico();
                             if (tab === 'dependentes') onAbrirDependentes();
                             if (tab === 'perfil') onAbrirPerfil();
                         }}
