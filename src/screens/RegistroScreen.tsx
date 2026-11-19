@@ -1,153 +1,131 @@
 import { useState, useEffect } from 'react';
-import { Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View, Alert, ActivityIndicator } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import {
+  Image,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
 
-// importações do firebase
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db } from '../services/firebaseConfig';
 import { onAuthStateChanged } from 'firebase/auth';
+import { auth, db } from '../services/firebaseConfig';
+import { usePerfilAtivo } from '../contexts/PerfilAtivoContext';
+import { capturarFotoBase64, extrairVacinasDaImagem } from '../services/ocrService';
 
 import { PrimaryButton } from '../components/PrimaryButton';
 import { colors } from '../theme/colors';
 
 type Props = {
   onVoltar: () => void;
-  // função que avisa o dashboard se deve mostrar o convite (registro de caderneta depois do cadastro)
   onIrParaDashboard: (mostrarConvite: boolean) => void;
   onAbrirRegistroManual: () => void;
 };
 
-export default function RegistroScreen({ onVoltar, onIrParaDashboard, onAbrirRegistroManual }: Props) {
-  // O espião agora está no lugar certo, dentro da função única!
+export default function RegistroScreen({
+  onVoltar,
+  onIrParaDashboard,
+  onAbrirRegistroManual,
+}: Props) {
+  const { perfilAtivo } = usePerfilAtivo();
+
   const [usuarioLogado, setUsuarioLogado] = useState<any>(null);
-  
+  const [imagemPreview, setImagemPreview] = useState<string | null>(null);
+  const [carregando, setCarregando] = useState(false);
+  const [vacinaLida, setVacinaLida] = useState(false);
+  const [quantidadeSalva, setQuantidadeSalva] = useState(0);
 
   useEffect(() => {
-    const inscrito = onAuthStateChanged(auth, (user) => {
+    const inscrito = onAuthStateChanged(auth, user => {
       setUsuarioLogado(user);
     });
     return () => inscrito();
   }, []);
 
-  const [imagemTirada, setImagemTirada] = useState<string | null>(null);
-  const [carregando, setCarregando] = useState(false);
-  // estado para saber se o utilizador já leu uma vacina
-  const [vacinaLida, setVacinaLida] = useState(false); 
+  const processarCaderneta = async (usarCamera: boolean) => {
+    const userId = usuarioLogado?.uid || auth.currentUser?.uid;
+    if (!userId) {
+      Alert.alert('Aguarde', 'Carregando a sua sessão. Tente novamente em um segundo.');
+      return;
+    }
 
-  // mudar para 'true' ativa a api google vision
-  const USAR_API_REAL = false;
-  const GOOGLE_VISION_API_KEY = 'AIzaSyBtWFbIrko2NouddW13rXAu0nml6HK0sew';
-
-  // Função 2: Agora com dupla personalidade (Simulação e Real)
-  const analisarImagemComGoogleVision = async (base64Image: string) => {
-    setCarregando(true);
     try {
-      
-      // MODO SIMULAÇÃO --------- (para desenvolvimento e inserção no firestore)
-      if (!USAR_API_REAL) {
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        
-        // Agora usamos a variável do nosso espião que esperou a memória carregar
-        if (!usuarioLogado) {
-          Alert.alert("Aguarde", "Carregando a sua sessão. Tente clicar novamente em um segundo.");
-          setCarregando(false);
-          return;
-        }
+      const base64 = await capturarFotoBase64(usarCamera);
+      if (!base64) return;
 
-        // pacote de dados - walter
-        const dadosVacina = {
-          pessoaId: usuarioLogado.uid,         // Usa o uid do utilizador confirmado
-          responsavelUID: usuarioLogado.uid,
-          tipo: "usuario",                     // Por enquanto é o titular
-          vacinaId: "Hepatite B",              // Nome extraído da vacina
-          dose: 1,                             // Opcional/Fixo por agora
-          dataAplicacao: new Date(),           // Data atual simulando a data da vacina
-          criadoEm: serverTimestamp(),         // Regra do relatório: usar serverTimestamp()
-          origemRegistro: "ocr",               // Regra: "ocr" ou "manual"
-          conferencia: "pendente",             // Regra: "pendente"
-          ambiente: "desenvolvimento",         // Ambiente de testes
-          lote: "AB12345"
-        };
+      setImagemPreview(`data:image/jpeg;base64,${base64}`);
+      setCarregando(true);
 
-        // comando que envia para a coleção 'aplicacaoVacinal' no firestore
-        await addDoc(collection(db, 'aplicacaoVacinal'), dadosVacina);
+      const vacinasEncontradas = await extrairVacinasDaImagem(base64);
 
-        console.log("--- VACINA SALVA NO BANCO DE DADOS! ---", dadosVacina.vacinaId);
-        Alert.alert("Sucesso", "A vacina foi lida e guardada no seu histórico!");
-        
-        setVacinaLida(true); 
-        return; 
-      }
-
-      // MODO API REAL --------- (para o futuro)
-      const resposta = await fetch(`https://vision.googleapis.com/v1/images:annotate?key=${GOOGLE_VISION_API_KEY}`, {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          requests: [{ image: { content: base64Image }, features: [{ type: 'TEXT_DETECTION' }] }],
-        }),
-      });
-
-      const dados = await resposta.json();
-
-      if (dados.error) {
-        console.error("Motivo da recusa da Google:", dados.error.message);
-        Alert.alert("Erro na Chave/API", dados.error.message);
+      if (vacinasEncontradas.length === 0) {
+        Alert.alert(
+          'Nenhuma vacina encontrada',
+          'Não conseguimos identificar vacinas legíveis nessa imagem. Tente tirar uma foto mais nítida e iluminada.',
+        );
         return;
       }
 
-      const textoExtraido = dados?.responses?.[0]?.textAnnotations?.[0]?.description;
+      const pacienteId = perfilAtivo?.tipo === 'dependente' ? perfilAtivo.id : userId;
 
-      if (textoExtraido) {
-        console.log("--- TEXTO LIDO DA CADERNETA (REAL) ---");
-        console.log(textoExtraido);
-        Alert.alert("Sucesso!", "Caderneta lida de verdade! Verifique o console.");
-        
-        // muda para true pois a leitura deu certo
-        setVacinaLida(true);
-      } else {
-        Alert.alert("Aviso", "Não conseguimos identificar texto nesta imagem.");
+      for (const vacina of vacinasEncontradas) {
+        await addDoc(collection(db, 'usuarios', userId, 'vacinas'), {
+          nome: vacina.nome || 'Vacina',
+          fabricante: vacina.fabricante || '',
+          lote: vacina.lote || '',
+          dataAplicacao: vacina.dataAplicacao || '',
+          dose: vacina.dose || 'Outra',
+          pacienteId,
+          origemRegistro: 'ocr',
+          criadoEm: serverTimestamp(),
+        });
       }
-    } catch (erro) {
-      console.error(erro);
-      Alert.alert("Erro", "Falha de rede ao contactar a API.");
+
+      setQuantidadeSalva(prev => prev + vacinasEncontradas.length);
+      setVacinaLida(true);
+
+      Alert.alert(
+        'Caderneta digitalizada!',
+        `${vacinasEncontradas.length} ${
+          vacinasEncontradas.length === 1 ? 'vacina foi identificada e salva' : 'vacinas foram identificadas e salvas'
+        } no histórico.`,
+      );
+    } catch (erro: any) {
+      console.error('Erro no OCR da caderneta:', erro);
+      Alert.alert('Erro', erro?.message || 'Não foi possível analisar a imagem.');
     } finally {
       setCarregando(false);
     }
   };
 
-  // Função 1: abre a galeria/câmera e pega a imagem
-  const escolherImagem = async () => {
-    const resultado = await ImagePicker.launchImageLibraryAsync({
-      // Voltamos ao MediaTypeOptions (pode ignorar o aviso amarelo no terminal)
-      mediaTypes: ImagePicker.MediaTypeOptions.Images, 
-      base64: true,
-      quality: 0.8,
-    });
+  const escolherOrigemFoto = () => {
+    if (carregando) return;
 
-    if (!resultado.canceled && resultado.assets[0].base64) {
-      setImagemTirada(resultado.assets[0].uri);
-      analisarImagemComGoogleVision(resultado.assets[0].base64);
-    }
-  };
-
-  // função que ocorrerá ao clicar no texto de registro manual
-  const abrirRegistroManual = () => {
-    onAbrirRegistroManual();
-
-    return;
+    Alert.alert(
+      'Digitalizar caderneta',
+      'Como deseja enviar a foto da sua caderneta?',
+      [
+        { text: 'Tirar foto (Câmera)', onPress: () => processarCaderneta(true) },
+        { text: 'Escolher da galeria', onPress: () => processarCaderneta(false) },
+        { text: 'Cancelar', style: 'cancel' },
+      ],
+    );
   };
 
   return (
     <View style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.content}>
-
           <Pressable
             onPress={onVoltar}
             accessibilityRole="button"
             accessibilityLabel="Voltar para o cadastro"
-            style={styles.backButton}>
+            style={styles.backButton}
+          >
             <Text style={styles.backText}>← Voltar</Text>
           </Pressable>
 
@@ -157,46 +135,53 @@ export default function RegistroScreen({ onVoltar, onIrParaDashboard, onAbrirReg
               style={styles.logo}
               resizeMode="contain"
               accessible
-              accessibilityLabel="ImuniDigital"/>
+              accessibilityLabel="ImuniDigital"
+            />
           </View>
 
-          {/* O container de escaneamento agora é um botão clicável */}
-          <Pressable style={styles.scanArea} onPress={escolherImagem}>
+          <Pressable style={styles.scanArea} onPress={escolherOrigemFoto}>
             {carregando ? (
-              <ActivityIndicator size="large" color={colors.primary} />
-            ) : imagemTirada ? (
-              <Image source={{ uri: imagemTirada }} style={styles.scanImage} />
+              <>
+                <ActivityIndicator size="large" color={colors.primary} />
+                <Text style={styles.scanText}>Lendo caderneta...</Text>
+              </>
+            ) : imagemPreview ? (
+              <Image source={{ uri: imagemPreview }} style={styles.scanImage} />
             ) : (
               <>
                 <View style={styles.cameraIcon} accessible={false}>
-                  <View style={styles.cameraTop}/>
-                  <View style={styles.cameraLens}/>
+                  <View style={styles.cameraTop} />
+                  <View style={styles.cameraLens} />
                 </View>
                 <Text style={styles.scanText}>Escaneamento</Text>
               </>
             )}
           </Pressable>
 
+          {quantidadeSalva > 0 && (
+            <Text style={styles.successCount}>
+              {quantidadeSalva} {quantidadeSalva === 1 ? 'vacina registrada' : 'vacinas registradas'}. Toque na imagem acima se quiser escanear outra página.
+            </Text>
+          )}
+
           <View style={styles.noticeCard}>
             <View style={styles.noticeIconBackground}>
               <Text style={styles.noticeIcon}>!</Text>
             </View>
             <Text style={styles.noticeText}>
-              Aponte seu celular para sua caderneta física ou baixe do seu celular,
-              para seu histórico ser registrado.
+              Aponte seu celular para sua caderneta física ou escolha uma foto da galeria
+              para seu histórico ser registrado automaticamente.
             </Text>
           </View>
 
-          {/* botão de registro manual da caderneta */}
-          <Pressable style={styles.manualButton} onPress={abrirRegistroManual}>
+          <Pressable style={styles.manualButton} onPress={onAbrirRegistroManual}>
             <Text style={styles.manualButtonText}>Ou insira os dados manualmente</Text>
           </Pressable>
 
           <View style={styles.footer}>
-            {/* agora botão muda de texto e de ação dependendo se a vacina já foi lida ou não. @MALU PODE MUDAR O TEXTO AQUI SE VOCÊ QUISER*/}
-            <PrimaryButton 
-              label={vacinaLida ? "Concluir e Ir para Início" : "Pular por agora"}
-              onPress={() => onIrParaDashboard(!vacinaLida)} 
+            <PrimaryButton
+              label={vacinaLida ? 'Concluir e Ir para Início' : 'Pular por agora'}
+              onPress={() => onIrParaDashboard(!vacinaLida)}
             />
           </View>
         </ScrollView>
@@ -306,6 +291,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
+  successCount: {
+    marginTop: 12,
+    textAlign: 'center',
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+
   noticeCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -347,7 +340,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 
-    // Mantém o acesso ao registro manual adicionado pela Carol.
   manualButton: {
     marginTop: 16,
     paddingVertical: 12,

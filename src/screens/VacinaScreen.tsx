@@ -1,11 +1,24 @@
-import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, Alert, ActivityIndicator } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+    ActivityIndicator,
+    Alert,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
+} from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, ChevronDown, Menu, UserRound, ArrowLeft } from 'lucide-react-native';
+import { capturarFotoBase64, extrairVacinasDaImagem } from '../services/ocrService';
 
 // Importações do Firebase
-import { collection, addDoc } from 'firebase/firestore';
+import { collection, addDoc, doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../services/firebaseConfig';
+import { usePerfilAtivo } from '../contexts/PerfilAtivoContext';
 
 import { AuthField } from '../components/AuthField';
 import { BottomBar } from '../components/BottomBar';
@@ -21,14 +34,15 @@ export type RegistroVacina = {
 };
 
 type Props = {
-    modoCadastro?: boolean; // Ativa a versão especial para o pós-cadastro
-    onVoltar?: () => void;  // Usado no modoCadastro para voltar ao escaneamento
+    modoCadastro?: boolean;
+    onVoltar?: () => void;
     onInicio: () => void;
     onAbrirCalendario: () => void;
     onAbrirDependentes: () => void;
     onAbrirPerfil: () => void;
     onEscanear?: () => void;
     onSalvar?: () => void;
+    onAbrirHistorico?: () => void;
 };
 
 const doses = [
@@ -46,10 +60,14 @@ export default function VacinasScreen({
     onInicio,
     onAbrirCalendario,
     onAbrirDependentes,
+    onAbrirHistorico,
     onAbrirPerfil,
     onEscanear,
     onSalvar,
 }: Props) {
+    const { perfilAtivo } = usePerfilAtivo();
+
+    const [nomePerfil, setNomePerfil] = useState('usuário');
     const [nome, setNome] = useState('');
     const [fabricante, setFabricante] = useState('');
     const [lote, setLote] = useState('');
@@ -57,6 +75,35 @@ export default function VacinasScreen({
     const [dose, setDose] = useState('');
     const [doseAberta, setDoseAberta] = useState(false);
     const [salvando, setSalvando] = useState(false);
+    const [escaneando, setEscaneando] = useState(false);
+
+    const corPerfilAtivo =
+        perfilAtivo?.tipo === 'dependente' && perfilAtivo.cor
+            ? perfilAtivo.cor
+            : colors.primary;
+
+    useEffect(() => {
+        async function carregarNomePerfil() {
+            if (perfilAtivo?.tipo === 'dependente') {
+                setNomePerfil(perfilAtivo.nome.split(' ')[0]);
+                return;
+            }
+
+            const userId = auth.currentUser?.uid;
+            if (!userId) return;
+
+            try {
+                const userSnap = await getDoc(doc(db, 'usuarios', userId));
+                if (userSnap.exists() && userSnap.data().nome) {
+                    setNomePerfil(userSnap.data().nome.split(' ')[0]);
+                }
+            } catch (error) {
+                console.error('Erro ao carregar nome do perfil:', error);
+            }
+        }
+
+        carregarNomePerfil();
+    }, [perfilAtivo]);
 
     function formatarData(texto: string) {
         const numeros = texto.replace(/\D/g, '').slice(0, 8);
@@ -71,7 +118,50 @@ export default function VacinasScreen({
         setDoseAberta(false);
     }
 
-    // Função oficial que envia a vacina para a subcoleção do usuário no Firestore
+    async function lerComprovante(usarCamera: boolean) {
+        try {
+            const base64 = await capturarFotoBase64(usarCamera);
+            if (!base64) return;
+
+            setEscaneando(true);
+            const vacinas = await extrairVacinasDaImagem(base64);
+
+            if (vacinas.length === 0) {
+                Alert.alert(
+                    'Aviso',
+                    'Não conseguimos ler os dados desse comprovante. Tente tirar outra foto mais nítida.',
+                );
+                return;
+            }
+
+            const v = vacinas[0];
+            if (v.nome) setNome(v.nome);
+            if (v.fabricante) setFabricante(v.fabricante);
+            if (v.lote) setLote(v.lote);
+            if (v.dataAplicacao) setDataAplicacao(v.dataAplicacao);
+            if (v.dose) setDose(v.dose);
+
+            Alert.alert(
+                'Dados preenchidos!',
+                'Confira as informações lidas e toque em "Salvar Vacina".',
+            );
+        } catch (erro: any) {
+            console.error('Erro ao escanear comprovante:', erro);
+            Alert.alert('Erro', erro?.message || 'Não foi possível ler o comprovante.');
+        } finally {
+            setEscaneando(false);
+        }
+    }
+
+    function handleEscanearComprovante() {
+        if (escaneando) return;
+        Alert.alert('Escanear comprovante', 'Como deseja enviar a foto?', [
+            { text: 'Tirar foto (Câmera)', onPress: () => lerComprovante(true) },
+            { text: 'Escolher da galeria', onPress: () => lerComprovante(false) },
+            { text: 'Cancelar', style: 'cancel' },
+        ]);
+    }
+
     async function enviarFormulario() {
         if (!nome || !dataAplicacao) {
             Alert.alert('Atenção', 'Preencha pelo menos o nome da vacina e a data.');
@@ -84,6 +174,8 @@ export default function VacinasScreen({
             return;
         }
 
+        const pacienteId = perfilAtivo?.tipo === 'dependente' ? perfilAtivo.id : userId;
+
         setSalvando(true);
         try {
             await addDoc(collection(db, 'usuarios', userId, 'vacinas'), {
@@ -92,13 +184,17 @@ export default function VacinasScreen({
                 lote: lote.trim(),
                 dataAplicacao,
                 dose,
+                pacienteId,
                 criadoEm: new Date(),
             });
 
-            Alert.alert('Sucesso!', 'Vacina salva na sua carteirinha digital.');
+            Alert.alert('Sucesso!', `Vacina salva na carteirinha de ${nomePerfil}.`);
 
-            // Limpa os campos após salvar
-            setNome(''); setFabricante(''); setLote(''); setDataAplicacao(''); setDose('');
+            setNome('');
+            setFabricante('');
+            setLote('');
+            setDataAplicacao('');
+            setDose('');
 
             if (onSalvar) onSalvar();
         } catch (error) {
@@ -122,7 +218,6 @@ export default function VacinasScreen({
                         showsVerticalScrollIndicator={false}
                     >
                         <View style={styles.header}>
-                            {/* Adapta o cabeçalho: se for cadastro, mostra botão de Voltar. Se não, mostra o Menu */}
                             {modoCadastro ? (
                                 <Pressable onPress={onVoltar} style={styles.headerCircle}>
                                     <ArrowLeft size={20} color={colors.ink} />
@@ -144,6 +239,13 @@ export default function VacinasScreen({
                             )}
                         </View>
 
+                        <Text style={styles.contextTitle}>
+                            NOVO REGISTRO PARA{' '}
+                            <Text style={{ color: corPerfilAtivo }}>
+                                {nomePerfil.toUpperCase()}
+                            </Text>
+                        </Text>
+
                         <AuthField label="NOME DA VACINA" value={nome} onChangeText={setNome} autoCapitalize="sentences" />
                         <AuthField label="FABRICANTE" value={fabricante} onChangeText={setFabricante} autoCapitalize="words" />
                         <AuthField label="LOTE" value={lote} onChangeText={setLote} autoCapitalize="characters" autoCorrect={false} />
@@ -157,21 +259,32 @@ export default function VacinasScreen({
                             </Pressable>
                         </View>
 
-                        {/* Botão de escaneamento em destaque */}
-                        <Pressable onPress={onEscanear} disabled={!onEscanear} style={styles.scanArea}>
-                            <Camera size={26} color={colors.text} />
-                            <Text style={styles.scanText}>ESCANEAMENTO</Text>
+                        <Pressable
+                            onPress={onEscanear || handleEscanearComprovante}
+                            disabled={escaneando}
+                            style={styles.scanArea}
+                        >
+                            {escaneando ? (
+                                <>
+                                    <ActivityIndicator size="large" color={colors.primary} />
+                                    <Text style={styles.scanText}>LENDO COMPROVANTE...</Text>
+                                </>
+                            ) : (
+                                <>
+                                    <Camera size={26} color={colors.text} />
+                                    <Text style={styles.scanText}>ESCANEAMENTO</Text>
+                                </>
+                            )}
                         </Pressable>
 
                         <PrimaryButton
-                            label={salvando ? "Salvando..." : "Salvar Vacina"}
+                            label={salvando ? 'Salvando...' : 'Salvar Vacina'}
                             onPress={salvando ? undefined : enviarFormulario}
                             style={styles.saveButton}
                         />
                     </ScrollView>
                 </KeyboardAvoidingView>
 
-                {/* Esconde a barra inferior se estiver no modo onboarding de cadastro */}
                 {!modoCadastro && (
                     <SafeAreaView edges={['bottom']}>
                         <BottomBar
@@ -180,7 +293,7 @@ export default function VacinasScreen({
                                 if (tab === 'inicio') onInicio();
                                 if (tab === 'calendario') onAbrirCalendario();
                                 if (tab === 'dependentes') onAbrirDependentes();
-                                if (tab === 'perfil') onAbrirPerfil();
+                                if (tab === 'historico') onAbrirHistorico?.();
                             }}
                         />
                     </SafeAreaView>
@@ -210,7 +323,6 @@ export default function VacinasScreen({
     );
 }
 
-// Mantenha os seus styles intactos aqui embaixo...
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#FFFFFF' },
     fill: { flex: 1 },
@@ -219,6 +331,7 @@ const styles = StyleSheet.create({
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 16, paddingBottom: 28 },
     headerCircle: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
     title: { flex: 1, color: colors.ink, fontSize: 18, fontWeight: '700', textAlign: 'center' },
+    contextTitle: { color: colors.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.6, marginBottom: 16 },
     doseField: { marginBottom: 20 },
     label: { color: colors.text, fontSize: 13, fontWeight: '700' },
     select: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: colors.primary },

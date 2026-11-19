@@ -4,8 +4,14 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft, ChevronRight, Menu, UserRound } from 'lucide-react-native';
 
 // Importações do Firebase
-import { collection, query, getDocs } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { auth, db } from '../services/firebaseConfig';
+import { usePerfilAtivo } from '../contexts/PerfilAtivoContext';
+import {
+    calcularProximasVacinas,
+    type SugestaoVacina,
+    type VacinaHistorico,
+} from '../services/motorVacinas';
 
 import { BottomBar } from '../components/BottomBar';
 import { colors } from '../theme/colors';
@@ -15,15 +21,29 @@ type Props = {
     onAbrirPerfil: () => void;
     onAbrirDependentes: () => void;
     onAbrirVacinas: () => void;
+    onAbrirHistorico?: () => void;
 };
 
 type Evento = {
     id: string;
     pessoa: string;
     vacina: string;
+    detalhe?: string;
     data: Date;
     cor: string;
-    tipo: 'historico' | 'prevista'; // Define se já tomou ou se é uma sugestão do app
+    tipo: 'historico' | 'prevista';
+};
+
+type RecomendacaoExibicao = SugestaoVacina & {
+    idUnico: string;
+    pessoa: string;
+    corPessoa: string;
+    dataAlvo: Date | null;
+};
+
+type ItemLegenda = {
+    nome: string;
+    cor: string;
 };
 
 const meses = [
@@ -32,11 +52,6 @@ const meses = [
 ];
 
 const diasSemana = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-
-const pessoas = [
-    { nome: 'Você (Tomadas)', cor: '#1E5F46' },
-    { nome: 'Você (Previstas)', cor: '#BD2200' }, // Vermelho para chamar a atenção para a próxima dose
-];
 
 function mesmoDia(primeira: Date, segunda: Date) {
     return (
@@ -56,29 +71,24 @@ function formatarData(data: Date) {
     return data.toLocaleDateString('pt-BR');
 }
 
-// MOTOR DE INTELIGÊNCIA: Calcula a próxima dose baseada no nome da vacina
-function calcularProximaDose(nomeVacina: string, dataUltimaDose: Date): Date | null {
-    const vacina = nomeVacina.toLowerCase();
-    const proximaData = new Date(dataUltimaDose);
+function converterParaDate(valor: any): Date | null {
+    if (!valor) return null;
+    if (typeof valor.toDate === 'function') return valor.toDate();
+    if (valor instanceof Date) return valor;
+    if (typeof valor === 'string' && valor.includes('/')) {
+        const [dia, mes, ano] = valor.split('/').map(Number);
+        if (dia && mes && ano) return new Date(ano, mes - 1, dia);
+    }
+    const data = new Date(valor);
+    return isNaN(data.getTime()) ? null : data;
+}
 
-    if (vacina.includes('hepatite b')) {
-        // Exemplo: 2ª dose 30 dias após a 1ª
-        proximaData.setDate(proximaData.getDate() + 30);
-        return proximaData;
-    } 
-    if (vacina.includes('hpv')) {
-        // Exemplo: 2ª dose 6 meses após a 1ª
-        proximaData.setMonth(proximaData.getMonth() + 6);
-        return proximaData;
-    }
-    if (vacina.includes('dt') || vacina.includes('tétano')) {
-        // Exemplo: Reforço a cada 10 anos
-        proximaData.setFullYear(proximaData.getFullYear() + 10);
-        return proximaData;
-    }
-    
-    // Se não tiver regra matemática definida, não sugere próxima dose.
-    return null;
+function formatarDataParaMotor(valor: any): string {
+    const data = converterParaDate(valor);
+    if (!data) return '';
+    const d = String(data.getDate()).padStart(2, '0');
+    const m = String(data.getMonth() + 1).padStart(2, '0');
+    return `${d}/${m}/${data.getFullYear()}`;
 }
 
 export default function CalendarScreen({
@@ -86,7 +96,10 @@ export default function CalendarScreen({
     onAbrirPerfil,
     onAbrirDependentes,
     onAbrirVacinas,
+    onAbrirHistorico,
 }: Props) {
+    const { perfilAtivo } = usePerfilAtivo();
+
     const [hoje] = useState(() => {
         const agora = new Date();
         return new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
@@ -96,65 +109,265 @@ export default function CalendarScreen({
     const [diaSelecionado, setDiaSelecionado] = useState<Date | null>(null);
     const [anosAbertos, setAnosAbertos] = useState(false);
     const [inicioAnos, setInicioAnos] = useState(hoje.getFullYear() - 5);
-    
+
+    const [nomePerfil, setNomePerfil] = useState('usuário');
+    const [legenda, setLegenda] = useState<ItemLegenda[]>([]);
     const [eventos, setEventos] = useState<Evento[]>([]);
+    const [recomendacoes, setRecomendacoes] = useState<RecomendacaoExibicao[]>([]);
     const [carregando, setCarregando] = useState(true);
 
-    // BUSTA OS DADOS REAIS DO FIREBASE
+    const ehDependente = perfilAtivo?.tipo === 'dependente';
+    const corPerfilAtivo =
+        ehDependente && perfilAtivo?.cor ? perfilAtivo.cor : colors.primary;
+
     useEffect(() => {
-        async function carregarVacinas() {
+        async function carregarDados() {
             const userId = auth.currentUser?.uid;
             if (!userId) {
                 setCarregando(false);
                 return;
             }
 
+            setCarregando(true);
             try {
-                const q = query(collection(db, 'usuarios', userId, 'vacinas'));
-                const querySnapshot = await getDocs(q);
-                
-                let vacinasReais: Evento[] = [];
+                // 1. Buscar dados completos do titular
+                let primeiroNomeTitular = 'Você';
+                let dadosTitular: any = null;
 
-                querySnapshot.forEach((doc) => {
-                    const dados = doc.data();
-                    // Converte a string "DD/MM/AAAA" que salvamos para formato Date real
-                    const partesData = dados.dataAplicacao.split('/');
-                    const dataReal = new Date(Number(partesData[2]), Number(partesData[1]) - 1, Number(partesData[0]));
-
-                    // 1. Adiciona a vacina que a pessoa JÁ TOMOU ao calendário (Cor verde)
-                    vacinasReais.push({
-                        id: doc.id,
-                        pessoa: 'Você',
-                        vacina: dados.nome,
-                        data: dataReal,
-                        cor: '#1E5F46',
-                        tipo: 'historico'
-                    });
-
-                    // 2. INTELIGÊNCIA: Verifica se essa vacina exige uma próxima dose
-                    const dataProximaDose = calcularProximaDose(dados.nome, dataReal);
-                    if (dataProximaDose) {
-                        vacinasReais.push({
-                            id: `prev-${doc.id}`,
-                            pessoa: 'Você',
-                            vacina: `Próxima: ${dados.nome}`,
-                            data: dataProximaDose,
-                            cor: '#BD2200', // Vermelho para alertar
-                            tipo: 'prevista'
-                        });
+                const userSnap = await getDoc(doc(db, 'usuarios', userId));
+                if (userSnap.exists()) {
+                    dadosTitular = userSnap.data();
+                    if (dadosTitular.nome) {
+                        primeiroNomeTitular = dadosTitular.nome.split(' ')[0];
                     }
+                }
+
+                if (ehDependente && perfilAtivo) {
+                    setNomePerfil(perfilAtivo.nome.split(' ')[0]);
+                } else {
+                    setNomePerfil(primeiroNomeTitular);
+                }
+
+                // 2. Buscar dependentes completos (com dataNascimento, sexo e gestante)
+                const mapaDependentes = new Map<
+                    string,
+                    {
+                        id: string;
+                        nome: string;
+                        cor: string;
+                        dataNascimento: string;
+                        sexo: string;
+                        gestante: boolean;
+                    }
+                >();
+
+                const qDep = query(
+                    collection(db, 'dependentes'),
+                    where('responsavelUID', '==', userId),
+                );
+                const depSnap = await getDocs(qDep);
+
+                depSnap.forEach(d => {
+                    const dados = d.data();
+                    mapaDependentes.set(d.id, {
+                        id: d.id,
+                        nome: dados.nome ? dados.nome.split(' ')[0] : 'Dependente',
+                        cor: dados.cor || '#BD2200',
+                        dataNascimento: formatarDataParaMotor(dados.dataNascimento || dados.nascimento),
+                        sexo: dados.sexo || '',
+                        gestante: Boolean(dados.gestante),
+                    });
                 });
 
-                setEventos(vacinasReais);
+                // Monta a legenda conforme o perfil ativo
+                if (ehDependente && perfilAtivo) {
+                    setLegenda([
+                        { nome: `${perfilAtivo.nome.split(' ')[0]} (Tomadas)`, cor: corPerfilAtivo },
+                        { nome: 'Previstas', cor: '#BD2200' },
+                    ]);
+                } else {
+                    const itensLegenda: ItemLegenda[] = [
+                        { nome: `${primeiroNomeTitular} (Tomadas)`, cor: '#1E5F46' },
+                    ];
+                    mapaDependentes.forEach(dep => {
+                        itensLegenda.push({ nome: dep.nome, cor: dep.cor });
+                    });
+                    itensLegenda.push({ nome: 'Previstas', cor: '#BD2200' });
+                    setLegenda(itensLegenda);
+                }
+
+                // 3. Buscar todas as vacinas registradas no Firestore
+                const qVac = query(collection(db, 'usuarios', userId, 'vacinas'));
+                const querySnapshot = await getDocs(qVac);
+
+                const todasVacinas = querySnapshot.docs.map(docSnap => ({
+                    id: docSnap.id,
+                    ...docSnap.data(),
+                })) as any[];
+
+                const listaEventos: Evento[] = [];
+
+                // 3a. Adicionar histórico de vacinas tomadas no calendário
+                todasVacinas.forEach(dados => {
+                    if (ehDependente && dados.pacienteId !== perfilAtivo?.id) {
+                        return;
+                    }
+
+                    const dataReal = converterParaDate(dados.dataAplicacao || dados.data);
+                    if (!dataReal) return;
+
+                    const depInfo = dados.pacienteId ? mapaDependentes.get(dados.pacienteId) : null;
+                    const nomePessoa = depInfo ? depInfo.nome : primeiroNomeTitular;
+                    const corPessoa = depInfo ? depInfo.cor : '#1E5F46';
+
+                    listaEventos.push({
+                        id: dados.id,
+                        pessoa: nomePessoa,
+                        vacina: dados.nome || dados.vacina || 'Vacina',
+                        detalhe: dados.dose ? `Dose aplicada: ${dados.dose}` : 'Vacina registrada',
+                        data: dataReal,
+                        cor: corPessoa,
+                        tipo: 'historico',
+                    });
+                });
+
+                // 4. Rodar o motorVacinas.ts (CNV 2026) para os perfis visíveis
+                const perfisParaCalcular: Array<{
+                    id: string;
+                    ehTitular: boolean;
+                    nome: string;
+                    cor: string;
+                    dataNascimento: string;
+                    sexo: string;
+                    gestante: boolean;
+                }> = [];
+
+                if (ehDependente && perfilAtivo) {
+                    const dep = mapaDependentes.get(perfilAtivo.id);
+                    if (dep) {
+                        perfisParaCalcular.push({
+                            id: dep.id,
+                            ehTitular: false,
+                            nome: dep.nome,
+                            cor: dep.cor,
+                            dataNascimento: dep.dataNascimento,
+                            sexo: dep.sexo,
+                            gestante: dep.gestante,
+                        });
+                    }
+                } else {
+                    perfisParaCalcular.push({
+                        id: userId,
+                        ehTitular: true,
+                        nome: primeiroNomeTitular,
+                        cor: '#1E5F46',
+                        dataNascimento: formatarDataParaMotor(
+                            dadosTitular?.dataNascimento || dadosTitular?.nascimento,
+                        ),
+                        sexo: dadosTitular?.sexo || '',
+                        gestante: Boolean(dadosTitular?.gestante),
+                    });
+
+                    mapaDependentes.forEach(dep => {
+                        perfisParaCalcular.push({
+                            id: dep.id,
+                            ehTitular: false,
+                            nome: dep.nome,
+                            cor: dep.cor,
+                            dataNascimento: dep.dataNascimento,
+                            sexo: dep.sexo,
+                            gestante: dep.gestante,
+                        });
+                    });
+                }
+
+                const todasRecomendacoes: RecomendacaoExibicao[] = [];
+
+                perfisParaCalcular.forEach(perfil => {
+                    if (!perfil.dataNascimento) return;
+
+                    const historicoDoPerfil: VacinaHistorico[] = todasVacinas
+                        .filter(v =>
+                            perfil.ehTitular
+                                ? !v.pacienteId || v.pacienteId === userId
+                                : v.pacienteId === perfil.id,
+                        )
+                        .map(v => ({
+                            id: v.id,
+                            nome: v.nome || v.vacina || '',
+                            dataAplicacao: formatarDataParaMotor(v.dataAplicacao || v.data),
+                            dose: v.dose || '',
+                        }));
+
+                    const calculo = calcularProximasVacinas(
+                        {
+                            dataNascimento: perfil.dataNascimento,
+                            sexo: perfil.sexo,
+                            gestante: perfil.gestante,
+                        },
+                        historicoDoPerfil,
+                    );
+
+                    const sugestoesPerfil = [...calculo.pendentes, ...calculo.futuras];
+
+                    sugestoesPerfil.forEach((sug, idx) => {
+                        const idUnico = `${perfil.id}-${sug.codigo}-${sug.doseRecomendada}-${idx}`;
+                        const dataPrevistaObj = converterParaDate(sug.dataPrevista);
+
+                        // Atrasadas ou pendentes sem data futura aparecem marcadas hoje para alerta imediato
+                        const dataNoCalendario =
+                            sug.status === 'proxima' && dataPrevistaObj
+                                ? dataPrevistaObj
+                                : hoje;
+
+                        listaEventos.push({
+                            id: `prev-${idUnico}`,
+                            pessoa: perfil.nome,
+                            vacina: `${sug.nome} (${sug.doseRecomendada})`,
+                            detalhe:
+                                sug.status === 'atrasada'
+                                    ? 'Em atraso — atualizar no posto de saúde'
+                                    : sug.status === 'pendente'
+                                      ? `Disponível agora • ${sug.idadeRecomendadaTexto}`
+                                      : `Prevista • ${sug.idadeRecomendadaTexto}`,
+                            data: dataNoCalendario,
+                            cor: '#BD2200',
+                            tipo: 'prevista',
+                        });
+
+                        todasRecomendacoes.push({
+                            ...sug,
+                            idUnico,
+                            pessoa: perfil.nome,
+                            corPessoa: perfil.cor,
+                            dataAlvo: dataPrevistaObj,
+                        });
+                    });
+                });
+
+                // Ordena: atrasadas/pendentes primeiro por prioridade, depois futuras por data
+                todasRecomendacoes.sort((a, b) => {
+                    const pesoStatus = { atrasada: 0, pendente: 1, proxima: 2 };
+                    if (pesoStatus[a.status] !== pesoStatus[b.status]) {
+                        return pesoStatus[a.status] - pesoStatus[b.status];
+                    }
+                    if (a.prioridade !== b.prioridade) {
+                        return a.prioridade - b.prioridade;
+                    }
+                    return (a.dataAlvo?.getTime() || 0) - (b.dataAlvo?.getTime() || 0);
+                });
+
+                setEventos(listaEventos);
+                setRecomendacoes(todasRecomendacoes);
             } catch (error) {
-                console.error("Erro ao buscar vacinas: ", error);
+                console.error('Erro ao buscar vacinas: ', error);
             } finally {
                 setCarregando(false);
             }
         }
 
-        carregarVacinas();
-    }, []);
+        carregarDados();
+    }, [perfilAtivo]);
 
     const ano = mesVisivel.getFullYear();
     const mes = mesVisivel.getMonth();
@@ -164,12 +377,10 @@ export default function CalendarScreen({
     const dias = Array.from({ length: quantidadeCelulas }, (_, indice) => new Date(ano, mes, indice - primeiroDiaSemana + 1));
 
     const eventosDoDia = diaSelecionado ? eventos.filter(evento => mesmoDia(evento.data, diaSelecionado)) : [];
-    
-    const proximoEvento = [...eventos]
-        .filter(evento => diferencaEmDias(evento.data, hoje) >= 0 && evento.tipo === 'prevista')
-        .sort((a, b) => a.data.getTime() - b.data.getTime())[0];
 
-    const diasRestantes = proximoEvento ? diferencaEmDias(proximoEvento.data, hoje) : null;
+    const principalSugestao = recomendacoes[0] || null;
+    const diasRestantesPrincipal =
+        principalSugestao?.dataAlvo ? diferencaEmDias(principalSugestao.dataAlvo, hoje) : null;
 
     function mudarMes(direcao: number) {
         setMesVisivel(new Date(ano, mes + direcao, 1));
@@ -192,6 +403,23 @@ export default function CalendarScreen({
         setMesVisivel(new Date(data.getFullYear(), data.getMonth(), 1));
     }
 
+    function textoPrazoSugestao(item: RecomendacaoExibicao, diasRestantes: number | null) {
+        if (item.status === 'atrasada') {
+            return `Em atraso • ${item.idadeRecomendadaTexto}`;
+        }
+        if (item.status === 'pendente') {
+            return `Disponível agora • ${item.idadeRecomendadaTexto}`;
+        }
+        if (item.dataAlvo && diasRestantes !== null) {
+            const contagem =
+                diasRestantes <= 0
+                    ? 'Hoje'
+                    : `Daqui a ${diasRestantes} ${diasRestantes === 1 ? 'dia' : 'dias'}`;
+            return `Prevista para ${formatarData(item.dataAlvo)} (${contagem})`;
+        }
+        return item.idadeRecomendadaTexto;
+    }
+
     return (
         <SafeAreaProvider>
             <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -205,6 +433,14 @@ export default function CalendarScreen({
                             <UserRound size={20} color={colors.ink} />
                         </Pressable>
                     </View>
+
+                    <Text style={styles.contextTitle}>
+                        CALENDÁRIO DE{' '}
+                        <Text style={{ color: corPerfilAtivo }}>
+                            {nomePerfil.toUpperCase()}
+                        </Text>
+                        {!ehDependente && ' E SEUS DEPENDENTES'}
+                    </Text>
 
                     {carregando ? (
                         <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 50 }} />
@@ -256,10 +492,10 @@ export default function CalendarScreen({
                             </View>
 
                             <View style={styles.legend}>
-                                {pessoas.map(pessoa => (
-                                    <View key={pessoa.nome} style={styles.legendItem}>
-                                        <View style={[styles.indicator, { backgroundColor: pessoa.cor }]} />
-                                        <Text style={styles.secondaryText}>{pessoa.nome}</Text>
+                                {legenda.map(item => (
+                                    <View key={item.nome} style={styles.legendItem}>
+                                        <View style={[styles.indicator, { backgroundColor: item.cor }]} />
+                                        <Text style={styles.secondaryText}>{item.nome}</Text>
                                     </View>
                                 ))}
                             </View>
@@ -274,7 +510,10 @@ export default function CalendarScreen({
                                             <View key={evento.id} style={[styles.eventCard, { borderLeftColor: evento.cor }]}>
                                                 <Text style={styles.person}>{evento.pessoa}</Text>
                                                 <Text style={styles.vaccineName}>{evento.vacina}</Text>
-                                                <Text style={styles.secondaryText}>{formatarData(evento.data)}</Text>
+                                                <Text style={styles.secondaryText}>
+                                                    {evento.detalhe ? `${evento.detalhe} • ` : ''}
+                                                    {formatarData(evento.data)}
+                                                </Text>
                                             </View>
                                         ))
                                     )}
@@ -283,20 +522,72 @@ export default function CalendarScreen({
 
                             <View style={styles.nextCard}>
                                 <Text style={styles.sectionTitle}>SUGESTÃO DA INTELIGÊNCIA IMUNI</Text>
-                                {proximoEvento ? (
+                                {principalSugestao ? (
                                     <>
-                                        <Text style={styles.person}>{proximoEvento.pessoa}</Text>
-                                        <Text style={[styles.vaccineName, {color: '#BD2200'}]}>{proximoEvento.vacina}</Text>
+                                        <Text style={[styles.person, { color: principalSugestao.corPessoa }]}>
+                                            {principalSugestao.pessoa}
+                                        </Text>
+                                        <Text style={[styles.vaccineName, { color: '#BD2200' }]}>
+                                            {principalSugestao.nome} ({principalSugestao.doseRecomendada})
+                                        </Text>
                                         <Text style={styles.secondaryText}>
-                                            Prevista para {formatarData(proximoEvento.data)}
+                                            {textoPrazoSugestao(principalSugestao, diasRestantesPrincipal)}
                                             {'\n'}
-                                            {diasRestantes === 0 ? 'Hoje' : `Daqui a ${diasRestantes} ${diasRestantes === 1 ? 'dia' : 'dias'}`}
+                                            {principalSugestao.motivo}
                                         </Text>
                                     </>
                                 ) : (
-                                    <Text style={styles.emptyText}>Você está com todas as vacinas em dia! Nenhuma dose prevista baseada no seu histórico.</Text>
+                                    <Text style={styles.emptyText}>
+                                        Você está com todas as vacinas em dia! Nenhuma dose pendente segundo o Calendário Nacional de Vacinação.
+                                    </Text>
                                 )}
                             </View>
+
+                            {recomendacoes.length > 0 && (
+                                <View style={styles.section}>
+                                    <Text style={styles.sectionTitle}>PRÓXIMAS VACINAS RECOMENDADAS</Text>
+                                    {recomendacoes.map(item => {
+                                        const badgeStyle =
+                                            item.status === 'atrasada'
+                                                ? styles.badgeAtrasada
+                                                : item.status === 'pendente'
+                                                  ? styles.badgePendente
+                                                  : styles.badgeProxima;
+                                        const badgeTexto =
+                                            item.status === 'atrasada'
+                                                ? 'Atrasada'
+                                                : item.status === 'pendente'
+                                                  ? 'Disponível agora'
+                                                  : 'Próxima';
+
+                                        return (
+                                            <View
+                                                key={item.idUnico}
+                                                style={[styles.eventCard, { borderLeftColor: item.corPessoa }]}
+                                            >
+                                                <View style={styles.recHeader}>
+                                                    <Text style={[styles.person, { color: item.corPessoa }]}>
+                                                        {item.pessoa}
+                                                    </Text>
+                                                    <View style={[styles.badge, badgeStyle]}>
+                                                        <Text style={styles.badgeText}>{badgeTexto}</Text>
+                                                    </View>
+                                                </View>
+                                                <Text style={styles.vaccineName}>
+                                                    {item.nome} — {item.doseRecomendada}
+                                                </Text>
+                                                <Text style={styles.secondaryText}>
+                                                    {item.dataPrevista
+                                                        ? `Previsão: ${item.dataPrevista} • `
+                                                        : ''}
+                                                    {item.idadeRecomendadaTexto}
+                                                </Text>
+                                                <Text style={styles.secondaryText}>{item.motivo}</Text>
+                                            </View>
+                                        );
+                                    })}
+                                </View>
+                            )}
                         </>
                     )}
                 </ScrollView>
@@ -306,7 +597,7 @@ export default function CalendarScreen({
                         activeTab="calendario"
                         onNavigate={tab => {
                             if (tab === 'inicio') onInicio();
-                            if (tab === 'perfil') onAbrirPerfil();
+                            if (tab === 'historico') onAbrirHistorico?.();
                             if (tab === 'dependentes') onAbrirDependentes();
                             if (tab === 'vacinas') onAbrirVacinas();
                         }}
@@ -343,7 +634,6 @@ export default function CalendarScreen({
     );
 }
 
-// Mantenha os seus styles intactos exatamente como estavam no original
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#FFFFFF' },
     background: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#FFFFFF', backgroundImage: ['radial-gradient(ellipse at 0% 0%, #dff3d7 15%, #99d5be00 75%)', 'radial-gradient(ellipse at 100% 100%, #dff3d7 15%, #99d5be00 75%)'].join(', ') },
@@ -351,6 +641,7 @@ const styles = StyleSheet.create({
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 16, paddingBottom: 24 },
     headerCircle: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
     pageTitle: { color: colors.ink, fontSize: 18, fontWeight: '700', textAlign: 'center' },
+    contextTitle: { color: colors.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.6, marginBottom: 14 },
     calendar: { padding: 12, borderRadius: 24, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.back },
     monthHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: 12 },
     arrowButton: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center' },
@@ -373,6 +664,12 @@ const styles = StyleSheet.create({
     section: { marginTop: 24 },
     sectionTitle: { color: colors.text, fontSize: 13, fontWeight: '700', marginBottom: 12 },
     eventCard: { backgroundColor: colors.back, borderRadius: 16, borderLeftWidth: 5, padding: 16, marginBottom: 10, gap: 5 },
+    recHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+    badgeAtrasada: { backgroundColor: '#FDE8E8' },
+    badgePendente: { backgroundColor: '#FEF3C7' },
+    badgeProxima: { backgroundColor: '#E0F2FE' },
+    badgeText: { fontSize: 11, fontWeight: '700', color: colors.ink },
     person: { color: colors.text, fontSize: 14, fontWeight: '600' },
     vaccineName: { color: colors.ink, fontSize: 17, fontWeight: '700' },
     secondaryText: { color: colors.muted, fontSize: 12, lineHeight: 18 },

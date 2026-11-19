@@ -65,12 +65,12 @@ export default function AuthScreen({ onLoginSucesso, onCadastroSucesso }: Props)
               </View>
 
               <View style={mode !== 'cadastro' && styles.hidden}>
-                {/* Agora sim, após o cadastro, ele muda a aba para o login! */}
-                <CadastroScreen 
-                  onRegistrarVacinas={() => changeMode('login')} 
-                  onCadastrar={() => changeMode('login')} 
+                <CadastroScreen
+                  onRegistrarVacinas={onCadastroSucesso}
+                  onCadastrar={() => changeMode('login')}
                 />
               </View>
+              
             </View>
           </ScrollView>
         </KeyboardAvoidingView>

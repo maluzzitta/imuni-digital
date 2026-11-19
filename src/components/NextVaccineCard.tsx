@@ -4,12 +4,20 @@ import { ArrowRight } from "lucide-react-native";
 import { colors } from "../theme/colors";
 
 type Props = {
+    name?: string;
+    color?: string;
     vaccine: string;
     days: number;
     onPress?: () => void;
 };
 
-export function NextVaccineCard({ vaccine, days, onPress }: Props) {
+export function NextVaccineCard({
+    name = 'Você',
+    color = colors.primary,
+    vaccine,
+    days,
+    onPress,
+}: Props) {
     return (
         <Pressable 
             onPress={onPress} 
@@ -22,11 +30,11 @@ export function NextVaccineCard({ vaccine, days, onPress }: Props) {
                 pressed && styles.pressed,
             ]}>
             
+            <Text style={styles.title}>Próxima vacina de</Text>
+            
             <View style={styles.badge}>
-                <Text style={styles.badgeText}>Você</Text>
+                <Text style={[styles.badgeText, { color }]}>{name}</Text>
             </View>
-
-            <Text style={styles.title}>Próxima vacina</Text>
 
             <View style={styles.details}>
                 <View style={styles.countdown}>
@@ -75,13 +83,13 @@ const styles = StyleSheet.create({
 
     badgeText: {
         color: colors.text,
-        fontSize: 12,
+        fontSize: 14,
         fontWeight: '700',
     },
 
     title: {
         color: colors.text,
-        fontSize: 17,
+        fontSize: 19,
         fontWeight: '700',
         marginBottom: 12,
     },
