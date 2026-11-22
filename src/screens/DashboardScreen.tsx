@@ -4,16 +4,24 @@ import { colors } from '../theme/colors';
 
 import { ArrowRight, Bell } from 'lucide-react-native';
 
-import { DependentCard} from '../components/DependentCard';
+import { DependenteCard} from '../components/DependenteCard';
 import { BottomBar } from '../components/BottomBar';
-import { NextVaccineCard } from '../components/NextVaccineCard';
+import { ProximaVacinaCard } from '../components/ProximaVacinaCard';
+import type { DependenteSelecionado } from './PerfilDependenteScreen';
 
 type Props = {
   onRegistrarVacinas: () => void;
   onAbrirPerfil: () => void;
+  onAbrirDependentes: () => void;
+  onAbrirCalendario: () => void;
+  onAbrirHistorico: () => void;
+  onAdicionarDependente: () => void;
   mostrarConviteRegistro?: boolean;
+  onAbrirDependente: (dependente: DependenteSelecionado) => void;
+  onAbrirAlertas: () => void;
 };
 
+// BANCO (Carol): trocar estes exemplos pela lista de dependentes do usuário autenticado.
 const dependentesExemplo = [
   {
     id: 'ana',
@@ -34,7 +42,13 @@ const dependentesExemplo = [
 export default function DashboardScreen({
     onRegistrarVacinas,
     onAbrirPerfil,
+    onAbrirDependentes,
+    onAbrirCalendario,
+    onAbrirHistorico,
+    onAdicionarDependente,
     mostrarConviteRegistro = true,
+    onAbrirDependente,
+    onAbrirAlertas
 }: Props) {
     return (
         <SafeAreaProvider>
@@ -96,17 +110,17 @@ export default function DashboardScreen({
 
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>SUAS VACINAS</Text>
-                    <NextVaccineCard
+                    <ProximaVacinaCard
                         vaccine="Hepatite B"
                         days={15}
+                        onPress={onAbrirCalendario}
                     />
                 </View>
 
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Alertas e lembretes"
-                    accessibilityState={{ disabled: true }}
-                    disabled
+                    onPress={onAbrirAlertas}
                     style={styles.alertCard}
                 >
                     <View style={styles.alertIcon}>
@@ -131,12 +145,20 @@ export default function DashboardScreen({
 
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dependentList}>
                         {dependentesExemplo.map(dependente => (
-                            <DependentCard
+                            <DependenteCard
                                 key={dependente.id}
                                 name={dependente.name}
                                 vaccine={dependente.vaccine}
                                 days={dependente.days}
                                 color={dependente.color}
+                                onPress={() => {
+                                    // Converte os nomes usados no card para os dados do perfil.
+                                    onAbrirDependente({
+                                        id: dependente.id,
+                                        nome: dependente.name,
+                                        cor: dependente.color,
+                                    });
+                                }}
                             />
                         ))}
                     </ScrollView>
@@ -144,9 +166,11 @@ export default function DashboardScreen({
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="Adicionar dependentes"
-                        disabled
-                        accessibilityState={{ disabled: true }}
-                        style={styles.registerCard}>
+                        onPress={onAdicionarDependente}
+                        style={({ pressed }) => [
+                            styles.registerCard,
+                            pressed && styles.pressed,
+                        ]}>
                         <View style={styles.registerTextContainer}>
                             <Text style={styles.registerTitle}>
                                 Adicionar dependentes
@@ -167,6 +191,18 @@ export default function DashboardScreen({
                     onNavigate={tab => {
                         if (tab === 'perfil') {
                             onAbrirPerfil();
+                        }
+
+                        if (tab === 'dependentes') {
+                            onAbrirDependentes();
+                        }
+
+                        if (tab === 'calendario') {
+                            onAbrirCalendario();
+                        }
+
+                        if (tab === 'historico') {
+                            onAbrirHistorico();
                         }
                     }} 
                 />

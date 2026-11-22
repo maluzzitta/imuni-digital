@@ -1,5 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
-
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme/colors';
 
 type Props = {
@@ -7,10 +6,20 @@ type Props = {
     vaccine: string;
     days: number;
     color: string;
+    onPress: () => void;
 };
 
-export function DependentCard({ name, vaccine, days, color }: Props) {
+export function DependenteCard({ name, vaccine, days, color, onPress }: Props) {
     return (
+        <Pressable
+            onPress={onPress}
+            accessibilityRole="button"
+            accessibilityLabel={`Abrir perfil de ${name}`}
+            style={({ pressed }) => [
+                styles.card,
+                pressed && { opacity: 0.85 },
+            ]}
+        >
         <View style={styles.card}>
             <View style={styles.content}>
                 <Text style={styles.name}>{name}</Text>
@@ -25,6 +34,7 @@ export function DependentCard({ name, vaccine, days, color }: Props) {
             </View>
             <View style={[styles.colorStrip, { backgroundColor: color }]} />
         </View>
+        </Pressable>
     );
 }
 

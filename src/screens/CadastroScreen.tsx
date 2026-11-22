@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import {colors} from '../theme/colors';
 
 import { AuthField } from '../components/AuthField';
-import { SexField } from '../components/SexField';
+import { CampoSexo } from '../components/CampoSexo';
 import { GoogleLoginButton } from '../components/GoogleLoginButton';
 import { PrimaryButton } from '../components/PrimaryButton';
 
@@ -51,6 +51,7 @@ export default function CadastroScreen({ onRegistrarVacinas, onCadastrar }: Prop
   },
 });
 
+  // AUTH/BANCO (Carol): conectar os campos à criação da conta e ao perfil do usuário.
   return (
     <View>
       <AuthField
@@ -83,7 +84,7 @@ export default function CadastroScreen({ onRegistrarVacinas, onCadastrar }: Prop
         autoComplete="new-password"
       />
 
-      <SexField />
+      <CampoSexo />
 
       <AuthField
         label="DATA DE NASCIMENTO"
@@ -100,7 +101,7 @@ export default function CadastroScreen({ onRegistrarVacinas, onCadastrar }: Prop
       </Text>
 
       <View style={styles.buttonRow}>
-        <PrimaryButton label="Registrar vacinas" onPress={onRegistrarVacinas} style={styles.halfButton} />  
+        <PrimaryButton label="Registrar vacinas" onPress={onRegistrarVacinas} style={styles.halfButton} />
         <PrimaryButton label="Cadastrar" onPress={onCadastrar} style={styles.halfButton} />
       </View>
 

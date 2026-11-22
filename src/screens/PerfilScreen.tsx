@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Menu, UserRound } from 'lucide-react-native';
+import { Menu } from 'lucide-react-native';
 
 import { BottomBar } from '../components/BottomBar';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -8,23 +8,30 @@ import { colors } from '../theme/colors';
 
 type Props = {
     onInicio: () => void;
+    onAbrirDependentes: () => void;
+    onAbrirCalendario: () => void;
+    onAbrirHistorico: () => void;
 };
 
+// BANCO (Carol): preencher os dados do perfil usando o UID do usuário autenticado.
 const usuarioExemplo = {
     nome: 'Nome usuário',
     email: 'nome.usuario@email.com',
     nascimento: '01/01/1990',
     sexo: 'Feminino',
+    senha: '••••••••',
 };
 
+// A senha não deve ser carregada do Firestore; a alteração pertence ao Firebase Auth.
 const informacoes = [
     { label: 'NOME', value: usuarioExemplo.nome },
     { label: 'EMAIL', value: usuarioExemplo.email },
     { label: 'DATA DE NASCIMENTO', value: usuarioExemplo.nascimento },
     { label: 'SEXO', value: usuarioExemplo.sexo },
+    { label: 'SENHA', value: '••••••••' },
 ];
 
-export default function ProfileScreen({ onInicio }: Props) {
+export default function PerfilScreen({ onInicio, onAbrirDependentes, onAbrirCalendario, onAbrirHistorico }: Props) {
     return (
         <SafeAreaProvider>
             <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -34,12 +41,8 @@ export default function ProfileScreen({ onInicio }: Props) {
                         <View style={styles.headerCircle}>
                             <Menu size={20} color={colors.ink} />
                         </View>
-
                         <Text style={styles.headerTitle}>Seu Perfil</Text>
-
-                        <View style={styles.headerCircle}>
-                            <UserRound size={20} color={colors.ink} />
-                        </View>
+                        <View style={{ width: 44 }} />
                     </View>
 
                     <View style={styles.identity}>
@@ -83,6 +86,18 @@ export default function ProfileScreen({ onInicio }: Props) {
                         onNavigate={tab => {
                             if (tab === 'inicio') {
                                 onInicio();
+                            }
+
+                            if (tab === 'dependentes') {
+                                onAbrirDependentes();
+                            }
+
+                            if (tab === 'calendario') {
+                                onAbrirCalendario();
+                            }
+                            
+                            if (tab === 'historico') {
+                                onAbrirHistorico();
                             }
                         }}
                     />

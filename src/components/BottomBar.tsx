@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { House, CalendarDays, Syringe, Users, UserRound } from 'lucide-react-native';
+import { House, CalendarDays, History, Users, UserRound } from 'lucide-react-native';
 
 import { colors } from '../theme/colors';
 
 export type BottomTab = 
     | 'inicio'
     | 'calendario'
-    | 'vacinas'
+    | 'historico'
     | 'dependentes'
     | 'perfil';
 
@@ -19,7 +19,7 @@ type Props = {
 const items = [
   { id: 'inicio', label: 'Início', icon: House },
   { id: 'calendario', label: 'Calendário', icon: CalendarDays },
-  { id: 'vacinas', label: 'Vacinas', icon: Syringe },
+  { id: 'historico', label: 'Histórico', icon: History },
   { id: 'dependentes', label: 'Dependentes', icon: Users },
   { id: 'perfil', label: 'Perfil', icon: UserRound },
 ] as const;
