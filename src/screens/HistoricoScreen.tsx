@@ -14,9 +14,9 @@ import { ChevronDown, ChevronUp, Menu, Search, UserRound, X } from 'lucide-react
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { auth, db } from '../services/firebaseConfig';
 import { usePerfilAtivo } from '../contexts/PerfilAtivoContext';
+import { useAcessibilidade } from '../contexts/AcessibilidadeContext';
 
 import { BottomBar } from '../components/BottomBar';
-import { colors } from '../theme/colors';
 
 type Props = {
     onInicio: () => void;
@@ -58,6 +58,7 @@ export default function HistoricoScreen({
     onAbrirVacinas,
 }: Props) {
     const { perfilAtivo } = usePerfilAtivo();
+    const { palette, fs, abrirAcessibilidade } = useAcessibilidade();
 
     const [nomePerfil, setNomePerfil] = useState('usuário');
     const [vacinas, setVacinas] = useState<VacinaHistorico[]>([]);
@@ -68,7 +69,7 @@ export default function HistoricoScreen({
     const corPerfilAtivo =
         perfilAtivo?.tipo === 'dependente' && perfilAtivo.cor
             ? perfilAtivo.cor
-            : colors.primary;
+            : palette.primarySolid;
 
     useEffect(() => {
         async function carregarHistorico() {
@@ -80,7 +81,6 @@ export default function HistoricoScreen({
 
             setCarregando(true);
             try {
-                // 1. Nome do perfil ativo (dependente ou titular)
                 if (perfilAtivo?.tipo === 'dependente') {
                     setNomePerfil(perfilAtivo.nome.split(' ')[0]);
                 } else {
@@ -93,7 +93,6 @@ export default function HistoricoScreen({
                     }
                 }
 
-                // 2. Vacinas registradas no Firestore
                 const snap = await getDocs(collection(db, 'usuarios', user.uid, 'vacinas'));
                 const todas = snap.docs.map(d => ({
                     id: d.id,
@@ -145,8 +144,20 @@ export default function HistoricoScreen({
 
     return (
         <SafeAreaProvider>
-            <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-                <View pointerEvents="none" style={styles.background} />
+            <SafeAreaView
+                style={[styles.container, { backgroundColor: palette.pageBg }]}
+                edges={['top', 'left', 'right']}
+            >
+                <View
+                    pointerEvents="none"
+                    style={[
+                        styles.background,
+                        {
+                            backgroundColor: palette.pageBg,
+                            backgroundImage: palette.pageGradient,
+                        },
+                    ]}
+                />
 
                 <ScrollView
                     contentContainerStyle={styles.content}
@@ -154,23 +165,49 @@ export default function HistoricoScreen({
                     keyboardShouldPersistTaps="handled"
                 >
                     <View style={styles.header}>
-                        <View style={styles.headerCircle}>
-                            <Menu size={20} color={colors.ink} />
-                        </View>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Abrir configurações de acessibilidade"
+                            onPress={abrirAcessibilidade}
+                            style={[
+                                styles.headerCircle,
+                                {
+                                    backgroundColor: palette.white,
+                                    borderColor: palette.border,
+                                    borderWidth: palette.isHighContrast ? 2 : 0,
+                                },
+                            ]}
+                        >
+                            <Menu size={20} color={palette.ink} />
+                        </Pressable>
 
-                        <Text style={styles.title}>Histórico Vacinal</Text>
+                        <Text style={[styles.title, { color: palette.ink, fontSize: fs(18) }]}>
+                            Histórico Vacinal
+                        </Text>
 
                         <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel="Abrir perfil"
+                            accessibilityLabel="Abrir opções da conta"
                             onPress={onAbrirPerfil}
-                            style={styles.headerCircle}
+                            style={[
+                                styles.headerCircle,
+                                {
+                                    backgroundColor: palette.white,
+                                    borderColor: palette.border,
+                                    borderWidth: palette.isHighContrast ? 2 : 0,
+                                },
+                            ]}
                         >
-                            <UserRound size={20} color={colors.ink} />
+                            <UserRound size={20} color={palette.ink} />
                         </Pressable>
                     </View>
 
-                    <Text style={styles.sectionTitle}>
+                    <Text
+                        style={[
+                            styles.sectionTitle,
+                            { color: palette.muted, fontSize: fs(12) },
+                        ]}
+                    >
                         VACINAS REGISTRADAS DE{' '}
                         <Text style={{ color: corPerfilAtivo }}>
                             {nomePerfil.toUpperCase()}
@@ -178,12 +215,26 @@ export default function HistoricoScreen({
                     </Text>
 
                     {/* Barra de filtro */}
-                    <View style={styles.searchContainer}>
-                        <Search size={18} color={colors.muted} />
+                    <View
+                        style={[
+                            styles.searchContainer,
+                            {
+                                backgroundColor: palette.cardBg,
+                                borderColor: palette.isHighContrast
+                                    ? palette.border
+                                    : palette.inactive,
+                                borderWidth: palette.borderWidth,
+                            },
+                        ]}
+                    >
+                        <Search size={18} color={palette.muted} />
                         <TextInput
-                            style={styles.searchInput}
+                            style={[
+                                styles.searchInput,
+                                { color: palette.ink, fontSize: fs(14) },
+                            ]}
                             placeholder="Buscar vacina, dose, lote ou data..."
-                            placeholderTextColor={colors.muted}
+                            placeholderTextColor={palette.muted}
                             value={busca}
                             onChangeText={setBusca}
                             returnKeyType="search"
@@ -195,25 +246,61 @@ export default function HistoricoScreen({
                                 onPress={() => setBusca('')}
                                 hitSlop={8}
                             >
-                                <X size={18} color={colors.muted} />
+                                <X size={18} color={palette.muted} />
                             </Pressable>
                         )}
                     </View>
 
                     {carregando ? (
-                        <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 32 }} />
+                        <ActivityIndicator
+                            size="large"
+                            color={palette.primarySolid}
+                            style={{ marginVertical: 32 }}
+                        />
                     ) : vacinas.length === 0 ? (
-                        <View style={styles.infoCard}>
+                        <View
+                            style={[
+                                styles.infoCard,
+                                {
+                                    backgroundColor: palette.cardBg,
+                                    borderColor: palette.isHighContrast
+                                        ? palette.border
+                                        : palette.inactive,
+                                    borderWidth: palette.borderWidth,
+                                },
+                            ]}
+                        >
                             <View style={styles.emptyRow}>
-                                <Text style={styles.emptyText}>
+                                <Text
+                                    style={[
+                                        styles.emptyText,
+                                        { color: palette.muted, fontSize: fs(14) },
+                                    ]}
+                                >
                                     Nenhuma vacina registrada ainda.
                                 </Text>
                             </View>
                         </View>
                     ) : vacinasFiltradas.length === 0 ? (
-                        <View style={styles.infoCard}>
+                        <View
+                            style={[
+                                styles.infoCard,
+                                {
+                                    backgroundColor: palette.cardBg,
+                                    borderColor: palette.isHighContrast
+                                        ? palette.border
+                                        : palette.inactive,
+                                    borderWidth: palette.borderWidth,
+                                },
+                            ]}
+                        >
                             <View style={styles.emptyRow}>
-                                <Text style={styles.emptyText}>
+                                <Text
+                                    style={[
+                                        styles.emptyText,
+                                        { color: palette.muted, fontSize: fs(14) },
+                                    ]}
+                                >
                                     Nenhuma vacina encontrada para "{busca}".
                                 </Text>
                             </View>
@@ -224,7 +311,19 @@ export default function HistoricoScreen({
                                 const aberto = expandidoId === vacina.id;
 
                                 return (
-                                    <View key={vacina.id} style={styles.infoCard}>
+                                    <View
+                                        key={vacina.id}
+                                        style={[
+                                            styles.infoCard,
+                                            {
+                                                backgroundColor: palette.cardBg,
+                                                borderColor: palette.isHighContrast
+                                                    ? palette.border
+                                                    : palette.inactive,
+                                                borderWidth: palette.borderWidth,
+                                            },
+                                        ]}
+                                    >
                                         <Pressable
                                             accessibilityRole="button"
                                             accessibilityState={{ expanded: aberto }}
@@ -232,44 +331,152 @@ export default function HistoricoScreen({
                                             style={styles.cardHeader}
                                         >
                                             <View style={styles.cardHeaderText}>
-                                                <Text style={styles.vaccineName}>{vacina.nome}</Text>
-                                                <Text style={styles.vaccineDate}>
+                                                <Text
+                                                    style={[
+                                                        styles.vaccineName,
+                                                        { color: palette.ink, fontSize: fs(15) },
+                                                    ]}
+                                                >
+                                                    {vacina.nome}
+                                                </Text>
+                                                <Text
+                                                    style={[
+                                                        styles.vaccineDate,
+                                                        { color: palette.muted, fontSize: fs(13) },
+                                                    ]}
+                                                >
                                                     Aplicada em {vacina.dataAplicacao}
                                                 </Text>
                                             </View>
 
                                             {aberto ? (
-                                                <ChevronUp size={20} color={colors.muted} />
+                                                <ChevronUp size={20} color={palette.muted} />
                                             ) : (
-                                                <ChevronDown size={20} color={colors.muted} />
+                                                <ChevronDown size={20} color={palette.muted} />
                                             )}
                                         </Pressable>
 
                                         {aberto && (
                                             <View>
-                                                <View style={styles.row}>
-                                                    <Text style={styles.rowLabel}>DATA DE APLICAÇÃO</Text>
-                                                    <Text style={styles.rowValue}>{vacina.dataAplicacao}</Text>
+                                                <View
+                                                    style={[
+                                                        styles.row,
+                                                        { borderTopColor: palette.divider },
+                                                    ]}
+                                                >
+                                                    <Text
+                                                        style={[
+                                                            styles.rowLabel,
+                                                            { color: palette.muted, fontSize: fs(12) },
+                                                        ]}
+                                                    >
+                                                        DATA DE APLICAÇÃO
+                                                    </Text>
+                                                    <Text
+                                                        style={[
+                                                            styles.rowValue,
+                                                            { color: palette.ink, fontSize: fs(14) },
+                                                        ]}
+                                                    >
+                                                        {vacina.dataAplicacao}
+                                                    </Text>
                                                 </View>
 
-                                                <View style={styles.row}>
-                                                    <Text style={styles.rowLabel}>DOSE</Text>
-                                                    <Text style={styles.rowValue}>{vacina.dose}</Text>
+                                                <View
+                                                    style={[
+                                                        styles.row,
+                                                        { borderTopColor: palette.divider },
+                                                    ]}
+                                                >
+                                                    <Text
+                                                        style={[
+                                                            styles.rowLabel,
+                                                            { color: palette.muted, fontSize: fs(12) },
+                                                        ]}
+                                                    >
+                                                        DOSE
+                                                    </Text>
+                                                    <Text
+                                                        style={[
+                                                            styles.rowValue,
+                                                            { color: palette.ink, fontSize: fs(14) },
+                                                        ]}
+                                                    >
+                                                        {vacina.dose}
+                                                    </Text>
                                                 </View>
 
-                                                <View style={styles.row}>
-                                                    <Text style={styles.rowLabel}>LOTE</Text>
-                                                    <Text style={styles.rowValue}>{vacina.lote}</Text>
+                                                <View
+                                                    style={[
+                                                        styles.row,
+                                                        { borderTopColor: palette.divider },
+                                                    ]}
+                                                >
+                                                    <Text
+                                                        style={[
+                                                            styles.rowLabel,
+                                                            { color: palette.muted, fontSize: fs(12) },
+                                                        ]}
+                                                    >
+                                                        LOTE
+                                                    </Text>
+                                                    <Text
+                                                        style={[
+                                                            styles.rowValue,
+                                                            { color: palette.ink, fontSize: fs(14) },
+                                                        ]}
+                                                    >
+                                                        {vacina.lote}
+                                                    </Text>
                                                 </View>
 
-                                                <View style={styles.row}>
-                                                    <Text style={styles.rowLabel}>LOCAL</Text>
-                                                    <Text style={styles.rowValue}>{vacina.local}</Text>
+                                                <View
+                                                    style={[
+                                                        styles.row,
+                                                        { borderTopColor: palette.divider },
+                                                    ]}
+                                                >
+                                                    <Text
+                                                        style={[
+                                                            styles.rowLabel,
+                                                            { color: palette.muted, fontSize: fs(12) },
+                                                        ]}
+                                                    >
+                                                        LOCAL
+                                                    </Text>
+                                                    <Text
+                                                        style={[
+                                                            styles.rowValue,
+                                                            { color: palette.ink, fontSize: fs(14) },
+                                                        ]}
+                                                    >
+                                                        {vacina.local}
+                                                    </Text>
                                                 </View>
 
-                                                <View style={[styles.row, styles.lastRow]}>
-                                                    <Text style={styles.rowLabel}>PRÓXIMA DOSE</Text>
-                                                    <Text style={styles.rowValue}>{vacina.proximaDose}</Text>
+                                                <View
+                                                    style={[
+                                                        styles.row,
+                                                        styles.lastRow,
+                                                        { borderTopColor: palette.divider },
+                                                    ]}
+                                                >
+                                                    <Text
+                                                        style={[
+                                                            styles.rowLabel,
+                                                            { color: palette.muted, fontSize: fs(12) },
+                                                        ]}
+                                                    >
+                                                        PRÓXIMA DOSE
+                                                    </Text>
+                                                    <Text
+                                                        style={[
+                                                            styles.rowValue,
+                                                            { color: palette.ink, fontSize: fs(14) },
+                                                        ]}
+                                                    >
+                                                        {vacina.proximaDose}
+                                                    </Text>
                                                 </View>
                                             </View>
                                         )}
@@ -299,7 +506,6 @@ export default function HistoricoScreen({
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
     },
 
     background: {
@@ -308,11 +514,6 @@ const styles = StyleSheet.create({
         right: 0,
         bottom: 0,
         left: 0,
-        backgroundColor: '#FFFFFF',
-        backgroundImage: [
-            'radial-gradient(ellipse at 0% 0%, #dff3d7 15%, #99d5be00 75%)',
-            'radial-gradient(ellipse at 100% 100%, #dff3d7 15%, #99d5be00 75%)',
-        ].join(', '),
     },
 
     content: {
@@ -337,7 +538,6 @@ const styles = StyleSheet.create({
         width: 44,
         height: 44,
         borderRadius: 22,
-        backgroundColor: colors.white,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -345,14 +545,10 @@ const styles = StyleSheet.create({
     title: {
         flex: 1,
         textAlign: 'center',
-        color: colors.ink,
-        fontSize: 18,
         fontWeight: '700',
     },
 
     sectionTitle: {
-        color: colors.muted,
-        fontSize: 12,
         fontWeight: '700',
         letterSpacing: 0.6,
         marginBottom: 12,
@@ -362,19 +558,14 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: colors.inactive,
         borderRadius: 16,
         paddingHorizontal: 14,
-        height: 46,
+        minHeight: 46,
         marginBottom: 16,
     },
 
     searchInput: {
         flex: 1,
-        color: colors.ink,
-        fontSize: 14,
     },
 
     list: {
@@ -383,9 +574,6 @@ const styles = StyleSheet.create({
 
     infoCard: {
         borderRadius: 18,
-        borderWidth: 1,
-        borderColor: colors.inactive,
-        backgroundColor: '#FFFFFF',
         overflow: 'hidden',
     },
 
@@ -403,16 +591,11 @@ const styles = StyleSheet.create({
     },
 
     vaccineName: {
-        color: colors.ink,
-        fontSize: 15,
         fontWeight: '700',
         marginBottom: 4,
     },
 
-    vaccineDate: {
-        color: colors.muted,
-        fontSize: 13,
-    },
+    vaccineDate: {},
 
     row: {
         flexDirection: 'row',
@@ -421,7 +604,6 @@ const styles = StyleSheet.create({
         paddingHorizontal: 18,
         paddingVertical: 14,
         borderTopWidth: 1,
-        borderTopColor: '#EEF2F0',
         gap: 12,
     },
 
@@ -430,14 +612,10 @@ const styles = StyleSheet.create({
     },
 
     rowLabel: {
-        color: colors.muted,
-        fontSize: 12,
         fontWeight: '600',
     },
 
     rowValue: {
-        color: colors.ink,
-        fontSize: 14,
         fontWeight: '600',
         textAlign: 'right',
         flexShrink: 1,
@@ -449,8 +627,6 @@ const styles = StyleSheet.create({
     },
 
     emptyText: {
-        color: colors.muted,
-        fontSize: 14,
         textAlign: 'center',
     },
 

@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Image,
   Keyboard,
@@ -16,13 +16,22 @@ import LoginScreen from './LoginScreen';
 import CadastroScreen from './CadastroScreen';
 
 type Props = {
+  modoInicial?: AuthMode;
   onLoginSucesso: () => void;
   onCadastroSucesso: () => void;
 };
 
-export default function AuthScreen({ onLoginSucesso, onCadastroSucesso }: Props) {
-  const [mode, setMode] = useState<AuthMode>('login');
+export default function AuthScreen({
+  modoInicial = 'login',
+  onLoginSucesso,
+  onCadastroSucesso,
+}: Props) {
+  const [mode, setMode] = useState<AuthMode>(modoInicial);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  useEffect(() => {
+    setMode(modoInicial);
+  }, [modoInicial]);
 
   function changeMode(next: AuthMode) {
     if (next === mode) return;
@@ -60,17 +69,12 @@ export default function AuthScreen({ onLoginSucesso, onCadastroSucesso }: Props)
 
             <View style={styles.forms}>
               <View style={mode !== 'login' && styles.hidden}>
-                {/* avisa o App.tsx que o login deu certo */}
                 <LoginScreen onEntrar={onLoginSucesso} />
               </View>
 
               <View style={mode !== 'cadastro' && styles.hidden}>
-                <CadastroScreen
-                  onRegistrarVacinas={onCadastroSucesso}
-                  onCadastrar={() => changeMode('login')}
-                />
+                <CadastroScreen onCadastroConcluido={onCadastroSucesso} />
               </View>
-              
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -85,10 +89,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.mint,
     backgroundImage: [
-        'radial-gradient(ellipse at 80% 50%, #00bf633b 0%, #00bf6303 65%)',
-        'radial-gradient(ellipse at 70% 55%, #bef3be 0%, #b8f0a200 65%)',
-        'radial-gradient(ellipse at 0% 100%, #ddf8d2 0%, #d3ffc200 75%)',
-        'radial-gradient(ellipse at 100% 0%, #eeffe8 0%, #eeffe800 65%)',
+      'radial-gradient(ellipse at 80% 50%, #00bf633b 0%, #00bf6303 65%)',
+      'radial-gradient(ellipse at 70% 55%, #bef3be 0%, #b8f0a200 65%)',
+      'radial-gradient(ellipse at 0% 100%, #ddf8d2 0%, #d3ffc200 75%)',
+      'radial-gradient(ellipse at 100% 0%, #eeffe8 0%, #eeffe800 65%)',
     ].join(', '),
   },
   content: { flexGrow: 1, width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 24, paddingBottom: 32 },

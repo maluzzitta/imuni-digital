@@ -9,16 +9,16 @@ import {
     View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowRight, Bell } from 'lucide-react-native';
+import { ArrowRight, Bell, Menu, UserRound } from 'lucide-react-native';
 
 import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { auth, db } from '../services/firebaseConfig';
 import { usePerfilAtivo } from '../contexts/PerfilAtivoContext';
+import { useAcessibilidade } from '../contexts/AcessibilidadeContext';
 
-import { colors } from '../theme/colors';
 import { DependentCard } from '../components/DependentCard';
 import { BottomBar } from '../components/BottomBar';
-import { NextVaccineCard } from '../components/NextVaccineCard';
+import { NextVaccineCard, type NextVaccineStatus } from '../components/NextVaccineCard';
 import { useCalculoVacinal } from '../hooks/useCalculoVacinal';
 import { calcularProximasVacinas, type SugestaoVacina } from '../services/motorVacinas';
 
@@ -27,6 +27,7 @@ type Props = {
     onAbrirPerfil: () => void;
     onAbrirDependentes: () => void;
     onAbrirCalendario: () => void;
+    onAbrirLembretes?: () => void;
     onAbrirVacinas: () => void;
     onAbrirHistorico?: () => void;
     mostrarConviteRegistro?: boolean;
@@ -40,6 +41,14 @@ type DependenteDashboard = {
     cor: string;
     proximaVacina: string;
     diasProxima: number;
+    statusProxima: NextVaccineStatus;
+};
+
+type ResumoProximaCard = {
+    vaccine: string;
+    days: number;
+    status: NextVaccineStatus;
+    subtitle?: string;
 };
 
 function converterParaDate(valor: any): Date | null {
@@ -72,17 +81,45 @@ function calcularDiasRestantes(dataAlvo: Date): number {
     return Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
 }
 
-function resumirSugestao(sugestao: SugestaoVacina | null): { vaccine: string; days: number } {
+function resumirSugestao(
+    sugestao: SugestaoVacina | null,
+    perfilIncompleto = false,
+): ResumoProximaCard {
+    if (perfilIncompleto) {
+        return {
+            vaccine: 'Complete a data de nascimento',
+            days: 0,
+            status: 'incompleto',
+            subtitle: 'Atualize o perfil para calcular as próximas vacinas.',
+        };
+    }
+
     if (!sugestao) {
-        return { vaccine: 'Vacinas em dia', days: 0 };
+        return {
+            vaccine: 'Nenhuma vacina pendente',
+            days: 0,
+            status: 'em-dia',
+            subtitle: 'Carteirinha em dia segundo o Calendário Nacional.',
+        };
     }
 
     const dataPrevista = converterParaDate(sugestao.dataPrevista);
     const days = dataPrevista ? calcularDiasRestantes(dataPrevista) : 0;
 
+    let subtitle: string | undefined;
+    if (sugestao.status === 'proxima' && sugestao.dataPrevista) {
+        subtitle = `Prevista para ${sugestao.dataPrevista}`;
+    } else if (sugestao.status === 'atrasada') {
+        subtitle = 'Atualizar o quanto antes na UBS';
+    } else {
+        subtitle = sugestao.idadeRecomendadaTexto;
+    }
+
     return {
         vaccine: `${sugestao.nome} (${sugestao.doseRecomendada})`,
         days,
+        status: sugestao.status,
+        subtitle,
     };
 }
 
@@ -91,13 +128,14 @@ export default function DashboardScreen({
     onAbrirPerfil,
     onAbrirDependentes,
     onAbrirCalendario,
+    onAbrirLembretes,
     onAbrirVacinas,
     onAbrirHistorico,
     mostrarConviteRegistro = true,
 }: Props) {
     const { perfilAtivo, selecionarPerfil, voltarParaUsuario } = usePerfilAtivo();
+    const { palette, fs, reduzirAnimacoes, abrirAcessibilidade } = useAcessibilidade();
 
-    // 👇 É AQUI QUE ENTRA O HOOK DO MOTOR DE VACINAS
     const {
         proximaVacina: proximaCalculada,
         carregando: carregandoCalculo,
@@ -106,19 +144,21 @@ export default function DashboardScreen({
 
     const scrollRef = useRef<any>(null);
 
-    const [nomeUsuario, setNomeUsuario] = useState('usuário');
+    const [nomeTitular, setNomeTitular] = useState('usuário');
     const [dependentes, setDependentes] = useState<DependenteDashboard[]>([]);
     const [carregando, setCarregando] = useState(true);
+
+    const nomePerfilAtivo =
+        perfilAtivo?.tipo === 'dependente'
+            ? perfilAtivo.nome.split(' ')[0]
+            : nomeTitular;
 
     const corPerfilAtivo =
         perfilAtivo?.tipo === 'dependente' && perfilAtivo.cor
             ? perfilAtivo.cor
-            : colors.primary;
+            : palette.primarySolid;
 
-    // Resumo pronto para o NextVaccineCard
-    const resumoProxima = perfilIncompleto
-        ? { vaccine: 'Complete a data de nascimento', days: 0 }
-        : resumirSugestao(proximaCalculada);
+    const resumoProxima = resumirSugestao(proximaCalculada, perfilIncompleto);
 
     useEffect(() => {
         async function carregarDashboard() {
@@ -130,27 +170,20 @@ export default function DashboardScreen({
 
             setCarregando(true);
             try {
-                // 1. Nome do perfil (titular ou dependente ativo)
-                if (perfilAtivo?.tipo === 'dependente') {
-                    setNomeUsuario(perfilAtivo.nome.split(' ')[0]);
-                } else {
-                    const userSnap = await getDoc(doc(db, 'usuarios', user.uid));
-                    if (userSnap.exists()) {
-                        const dados = userSnap.data();
-                        if (dados.nome) {
-                            setNomeUsuario(dados.nome.split(' ')[0]);
-                        }
+                const userSnap = await getDoc(doc(db, 'usuarios', user.uid));
+                if (userSnap.exists()) {
+                    const dados = userSnap.data();
+                    if (dados.nome) {
+                        setNomeTitular(dados.nome.split(' ')[0]);
                     }
                 }
 
-                // 2. Buscar vacinas do usuário para calcular o resumo dos dependentes
                 const vacinasSnap = await getDocs(collection(db, 'usuarios', user.uid, 'vacinas'));
                 const todasVacinas = vacinasSnap.docs.map(d => ({
                     id: d.id,
                     ...d.data(),
                 })) as any[];
 
-                // 3. Buscar dependentes reais na coleção raiz 'dependentes'
                 const qDep = query(
                     collection(db, 'dependentes'),
                     where('responsavelUID', '==', user.uid),
@@ -159,6 +192,7 @@ export default function DashboardScreen({
 
                 const listaDep: DependenteDashboard[] = depSnap.docs.map(d => {
                     const dados = d.data();
+                    const dataNascStr = formatarDataParaMotor(dados.dataNascimento || dados.nascimento);
                     const vacinasDep = todasVacinas
                         .filter(v => v.pacienteId === d.id)
                         .map(v => ({
@@ -166,17 +200,22 @@ export default function DashboardScreen({
                             nome: v.nome || v.vacina || '',
                             dataAplicacao: formatarDataParaMotor(v.dataAplicacao || v.data),
                             dose: v.dose || '',
+                            vacinaOficialSus:
+                                typeof v.vacinaOficialSus === 'boolean'
+                                    ? v.vacinaOficialSus
+                                    : null,
+                            codigoSus: v.codigoSus || null,
                         }));
 
                     const calculoDep = calcularProximasVacinas(
                         {
-                            dataNascimento: formatarDataParaMotor(dados.dataNascimento),
+                            dataNascimento: dataNascStr,
                             sexo: dados.sexo || '',
                             gestante: Boolean(dados.gestante),
                         },
                         vacinasDep,
                     );
-                    const proxDep = resumirSugestao(calculoDep.proximaVacina);
+                    const proxDep = resumirSugestao(calculoDep.proximaVacina, !dataNascStr);
 
                     return {
                         id: d.id,
@@ -186,6 +225,7 @@ export default function DashboardScreen({
                         cor: dados.cor || '#BD2200',
                         proximaVacina: proxDep.vaccine,
                         diasProxima: proxDep.days,
+                        statusProxima: proxDep.status,
                     };
                 });
 
@@ -202,39 +242,122 @@ export default function DashboardScreen({
 
     return (
         <SafeAreaProvider>
-            <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-                <View pointerEvents="none" style={styles.dashboardBackground} />
+            <SafeAreaView
+                style={[styles.container, { backgroundColor: palette.pageBg }]}
+                edges={['top', 'left', 'right']}
+            >
+                <View
+                    pointerEvents="none"
+                    style={[
+                        styles.dashboardBackground,
+                        {
+                            backgroundColor: palette.pageBg,
+                            backgroundImage: palette.pageGradient,
+                        },
+                    ]}
+                />
                 <ScrollView
                     ref={scrollRef}
                     contentContainerStyle={styles.content}
                     showsVerticalScrollIndicator={false}
                 >
                     <View style={styles.header}>
-                        <View style={styles.headerCircle}>
-                            <View style={styles.menuIcon}>
-                                <View style={styles.menuLine} />
-                                <View style={styles.menuLine} />
-                                <View style={styles.menuLine} />
-                            </View>
-                        </View>
+                        {/* Menu hambúrguer -> Configurações de acessibilidade */}
+                        <Pressable
+                            onPress={abrirAcessibilidade}
+                            accessibilityRole="button"
+                            accessibilityLabel="Abrir configurações de acessibilidade"
+                            style={({ pressed }) => [
+                                styles.headerCircle,
+                                {
+                                    backgroundColor: palette.white,
+                                    borderColor: palette.border,
+                                    borderWidth: palette.isHighContrast ? 2 : 0,
+                                },
+                                pressed && styles.pressed,
+                            ]}
+                        >
+                            <Menu size={20} color={palette.ink} />
+                        </Pressable>
 
-                        {perfilAtivo?.tipo === 'dependente' && (
-                            <Pressable onPress={voltarParaUsuario} style={styles.voltarPerfilBtn}>
-                                <Text style={styles.voltarPerfilText}>Voltar para meu perfil</Text>
+                        <View style={styles.headerRight}>
+                            {perfilAtivo?.tipo === 'dependente' && (
+                                <Pressable
+                                    onPress={voltarParaUsuario}
+                                    accessibilityRole="button"
+                                    style={[
+                                        styles.voltarPerfilBtn,
+                                        {
+                                            backgroundColor: palette.back,
+                                            borderColor: palette.isHighContrast
+                                                ? palette.border
+                                                : palette.inactive,
+                                            borderWidth: palette.borderWidth,
+                                        },
+                                    ]}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.voltarPerfilText,
+                                            { color: palette.ink, fontSize: fs(12) },
+                                        ]}
+                                    >
+                                        Meu perfil
+                                    </Text>
+                                </Pressable>
+                            )}
+
+                            {/* Botão de perfil -> Gerenciamento da conta */}
+                            <Pressable
+                                onPress={onAbrirPerfil}
+                                accessibilityRole="button"
+                                accessibilityLabel="Abrir opções da conta"
+                                style={({ pressed }) => [
+                                    styles.headerCircle,
+                                    {
+                                        backgroundColor: palette.white,
+                                        borderColor: palette.border,
+                                        borderWidth: palette.isHighContrast ? 2 : 0,
+                                    },
+                                    pressed && styles.pressed,
+                                ]}
+                            >
+                                <UserRound size={20} color={palette.ink} />
                             </Pressable>
-                        )}
+                        </View>
                     </View>
 
                     <View style={styles.introduction}>
                         <View style={styles.introductionText}>
-                            <Text style={styles.hello}>
-                                Olá, <Text style={[styles.helloName, { color: corPerfilAtivo }]}>{nomeUsuario}</Text>
+                            <Text style={[styles.hello, { color: palette.ink, fontSize: fs(18) }]}>
+                                Olá,{' '}
+                                <Text style={[styles.helloName, { color: corPerfilAtivo }]}>
+                                    {nomePerfilAtivo}
+                                </Text>
                             </Text>
-                            <Text style={styles.introductionTitle}>
+                            <Text
+                                style={[
+                                    styles.introductionTitle,
+                                    {
+                                        color: palette.ink,
+                                        fontSize: fs(26),
+                                        lineHeight: fs(32),
+                                    },
+                                ]}
+                            >
                                 Bem-vindo à{'\n'}
                                 <Text>ImuniDigital!</Text>
                             </Text>
-                            <Text style={styles.slogan}>
+                            <Text
+                                style={[
+                                    styles.slogan,
+                                    {
+                                        color: palette.ink,
+                                        fontSize: fs(16),
+                                        lineHeight: fs(24),
+                                    },
+                                ]}
+                            >
                                 Vacina em dia, saúde tranquila
                             </Text>
                         </View>
@@ -254,73 +377,159 @@ export default function DashboardScreen({
                             accessibilityRole="button"
                             style={({ pressed }) => [
                                 styles.vaccineRegisterCard,
+                                {
+                                    borderColor: palette.dangerBorder,
+                                    borderWidth: palette.borderWidth,
+                                    backgroundColor: palette.dangerBg,
+                                },
                                 pressed && styles.pressed,
                             ]}
                         >
                             <View style={styles.registerTextContainer}>
-                                <Text style={styles.vaccineRegisterTitle}>
+                                <Text
+                                    style={[
+                                        styles.vaccineRegisterTitle,
+                                        { color: palette.danger, fontSize: fs(17) },
+                                    ]}
+                                >
                                     Adicione seus registros
                                 </Text>
 
-                                <Text style={styles.vaccineRegisterDescription}>
+                                <Text
+                                    style={[
+                                        styles.vaccineRegisterDescription,
+                                        {
+                                            color: palette.dangerSubtext,
+                                            fontSize: fs(13),
+                                            lineHeight: fs(19),
+                                        },
+                                    ]}
+                                >
                                     Registre suas vacinas
                                 </Text>
                             </View>
 
-                            <View style={styles.registerArrow}>
-                                <ArrowRight size={22} color="#8C3535" />
+                            <View
+                                style={[
+                                    styles.registerArrow,
+                                    {
+                                        backgroundColor: palette.isDark
+                                            ? '#00000044'
+                                            : '#FFFFFFA6',
+                                    },
+                                ]}
+                            >
+                                <ArrowRight size={22} color={palette.danger} />
                             </View>
                         </Pressable>
                     )}
 
-                    {/* SUAS VACINAS (conectado ao motorVacinas + Firestore em tempo real) */}
+                    {/* SUAS VACINAS (considerando exclusivamente o perfil ativo) */}
                     <View style={styles.section}>
-                        <Text style={styles.sectionTitle}>SUAS VACINAS</Text>
-                        {carregando || carregandoCalculo ? (
-                            <ActivityIndicator color={colors.primary} style={{ marginVertical: 16 }} />
+                        <Text
+                            style={[
+                                styles.sectionTitle,
+                                { color: palette.muted, fontSize: fs(12) },
+                            ]}
+                        >
+                            SUAS VACINAS
+                        </Text>
+                        {carregandoCalculo ? (
+                            <ActivityIndicator
+                                color={palette.primarySolid}
+                                style={{ marginVertical: 16 }}
+                            />
                         ) : (
                             <NextVaccineCard
-                                name={nomeUsuario}
+                                name={nomePerfilAtivo}
                                 color={corPerfilAtivo}
                                 vaccine={resumoProxima.vaccine}
                                 days={resumoProxima.days}
-                                onPress={onAbrirCalendario}
+                                status={resumoProxima.status}
+                                subtitle={resumoProxima.subtitle}
+                                onPress={perfilIncompleto ? onAbrirPerfil : onAbrirCalendario}
                             />
                         )}
                     </View>
 
+                    {/* ALERTAS E LEMBRETES -> abre diretamente a seção de lembretes do Calendário */}
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="Alertas e lembretes"
-                        accessibilityState={{ disabled: true }}
-                        disabled
-                        style={styles.alertCard}
+                        onPress={onAbrirLembretes ?? onAbrirCalendario}
+                        style={({ pressed }) => [
+                            styles.alertCard,
+                            {
+                                backgroundColor: palette.isDark
+                                    ? palette.cardBg
+                                    : '#FFFFFFCC',
+                                borderColor: palette.isHighContrast
+                                    ? palette.border
+                                    : palette.inactive,
+                                borderWidth: palette.borderWidth,
+                            },
+                            pressed && styles.pressed,
+                        ]}
                     >
-                        <View style={styles.alertIcon}>
-                            <Bell size={24} color={colors.text} />
+                        <View
+                            style={[
+                                styles.alertIcon,
+                                { backgroundColor: palette.mint },
+                            ]}
+                        >
+                            <Bell size={24} color={palette.text} />
                         </View>
 
                         <View style={styles.registerTextContainer}>
-                            <Text style={styles.alertTitle}>
+                            <Text
+                                style={[
+                                    styles.alertTitle,
+                                    { color: palette.ink, fontSize: fs(15) },
+                                ]}
+                            >
                                 Alertas e lembretes
                             </Text>
 
-                            <Text style={styles.registerDescription}>
+                            <Text
+                                style={[
+                                    styles.registerDescription,
+                                    {
+                                        color: palette.muted,
+                                        fontSize: fs(12),
+                                        lineHeight: fs(18),
+                                    },
+                                ]}
+                            >
                                 Confira os avisos sobre suas vacinas.
                             </Text>
                         </View>
 
-                        <ArrowRight size={22} color={colors.text} />
+                        <ArrowRight size={22} color={palette.text} />
                     </Pressable>
 
                     {/* DEPENDENTES */}
                     <View style={styles.section}>
-                        <Text style={styles.sectionTitle}>DEPENDENTES</Text>
+                        <Text
+                            style={[
+                                styles.sectionTitle,
+                                { color: palette.muted, fontSize: fs(12) },
+                            ]}
+                        >
+                            DEPENDENTES
+                        </Text>
 
                         {carregando ? (
-                            <ActivityIndicator color={colors.primary} style={{ marginVertical: 16 }} />
+                            <ActivityIndicator
+                                color={palette.primarySolid}
+                                style={{ marginVertical: 16 }}
+                            />
                         ) : dependentes.length === 0 ? (
-                            <Text style={styles.registerDescription}>
+                            <Text
+                                style={[
+                                    styles.registerDescription,
+                                    { color: palette.muted, fontSize: fs(13) },
+                                ]}
+                            >
                                 Nenhum dependente cadastrado ainda.
                             </Text>
                         ) : (
@@ -342,7 +551,10 @@ export default function DashboardScreen({
                                                 sexo: dependente.sexo,
                                                 cor: dependente.cor,
                                             });
-                                            scrollRef.current?.scrollTo({ y: 0, animated: true });
+                                            scrollRef.current?.scrollTo({
+                                                y: 0,
+                                                animated: !reduzirAnimacoes,
+                                            });
                                         }}
                                         style={({ pressed }) => [pressed && styles.pressed]}
                                     >
@@ -350,6 +562,7 @@ export default function DashboardScreen({
                                             name={dependente.nome}
                                             vaccine={dependente.proximaVacina}
                                             days={dependente.diasProxima}
+                                            status={dependente.statusProxima}
                                             color={dependente.cor}
                                         />
                                     </Pressable>
@@ -363,20 +576,41 @@ export default function DashboardScreen({
                             onPress={onAbrirDependentes}
                             style={({ pressed }) => [
                                 styles.registerCard,
+                                {
+                                    borderColor: palette.isHighContrast
+                                        ? palette.border
+                                        : palette.inactive,
+                                    borderWidth: palette.borderWidth,
+                                    backgroundColor: palette.back,
+                                },
                                 pressed && styles.pressed,
                             ]}
                         >
                             <View style={styles.registerTextContainer}>
-                                <Text style={styles.registerTitle}>
+                                <Text
+                                    style={[
+                                        styles.registerTitle,
+                                        { color: palette.text, fontSize: fs(14) },
+                                    ]}
+                                >
                                     Adicionar dependentes
                                 </Text>
 
-                                <Text style={styles.registerDescription}>
+                                <Text
+                                    style={[
+                                        styles.registerDescription,
+                                        {
+                                            color: palette.muted,
+                                            fontSize: fs(12),
+                                            lineHeight: fs(18),
+                                        },
+                                    ]}
+                                >
                                     Acompanhe também as vacinas de quem você cuida.
                                 </Text>
                             </View>
 
-                            <ArrowRight size={22} color={colors.text} />
+                            <ArrowRight size={22} color={palette.text} />
                         </Pressable>
                     </View>
                 </ScrollView>
@@ -405,63 +639,36 @@ const styles = StyleSheet.create({
         paddingTop: 0,
         paddingBottom: 20,
     },
-
     introductionText: {
         flex: 1,
     },
-
     hello: {
-        color: colors.ink,
-        fontSize: 18,
         fontWeight: '600',
         marginBottom: 8,
     },
-
     helloName: {
         fontWeight: '700',
     },
-
     introductionTitle: {
-        color: colors.ink,
-        fontSize: 26,
-        lineHeight: 32,
         fontWeight: '700',
     },
-
-    brandName: {
-        color: colors.text,
-    },
-
     slogan: {
-        color: colors.ink,
-        fontSize: 16,
-        lineHeight: 24,
         marginTop: 12,
     },
-
     introductionLogo: {
         width: '32%',
         aspectRatio: 1,
     },
-
     container: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
     },
-
     dashboardBackground: {
         position: 'absolute',
         top: 0,
         right: 0,
         bottom: 0,
         left: 0,
-        backgroundColor: '#FFFFFF',
-        backgroundImage: [
-            'radial-gradient(ellipse at 0% 0%, #dff3d7 15%, #99d5be00 75%)',
-            'radial-gradient(ellipse at 100% 100%, #dff3d7 15%, #99d5be00 75%)',
-        ].join(', '),
     },
-
     content: {
         flexGrow: 1,
         width: '100%',
@@ -470,7 +677,6 @@ const styles = StyleSheet.create({
         paddingHorizontal: 24,
         paddingBottom: 24,
     },
-
     header: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -478,88 +684,26 @@ const styles = StyleSheet.create({
         paddingTop: 16,
         paddingBottom: 24,
     },
-
+    headerRight: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
     headerCircle: {
         width: 44,
         height: 44,
         borderRadius: 22,
-        backgroundColor: colors.white,
         alignItems: 'center',
         justifyContent: 'center',
     },
-
     voltarPerfilBtn: {
         paddingHorizontal: 12,
         paddingVertical: 8,
         borderRadius: 16,
-        backgroundColor: colors.back,
-        borderWidth: 1,
-        borderColor: colors.inactive,
     },
-
     voltarPerfilText: {
-        color: colors.ink,
-        fontSize: 12,
         fontWeight: '600',
     },
-
-    brandSymbol: {
-        width: 44,
-        height: 44,
-    },
-
-    menuIcon: {
-        gap: 4,
-    },
-
-    menuLine: {
-        width: 16,
-        height: 2,
-        borderRadius: 1,
-        backgroundColor: colors.ink,
-    },
-
-    profileIcon: {
-        alignItems: 'center',
-        gap: 3,
-    },
-
-    profileHead: {
-        width: 8,
-        height: 8,
-        borderWidth: 2,
-        borderColor: colors.ink,
-        borderRadius: 4,
-    },
-
-    profileShoulders: {
-        width: 14,
-        height: 8,
-        borderWidth: 2,
-        borderBottomWidth: 0,
-        borderColor: colors.ink,
-        borderTopLeftRadius: 7,
-        borderTopRightRadius: 7,
-    },
-
-    welcomeCard: {
-        backgroundColor: colors.text,
-        borderRadius: 16,
-        padding: 18,
-    },
-
-    greeting: {
-        color: colors.inactive,
-        fontSize: 13,
-        marginBottom: 4,
-    },
-
-    welcomeTitle: {
-        color: colors.black,
-        fontSize: 17,
-        fontWeight: '700',
-    },
-
     registerCard: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -567,52 +711,32 @@ const styles = StyleSheet.create({
         marginTop: 16,
         padding: 16,
         borderRadius: 18,
-        borderWidth: 1,
-        borderColor: colors.inactive,
-        backgroundColor: colors.back,
     },
-
     registerTextContainer: {
         flex: 1,
     },
-
     registerTitle: {
-        color: colors.text,
-        fontSize: 14,
         fontWeight: '700',
         marginBottom: 4,
     },
-
-    registerDescription: {
-        color: colors.muted,
-        fontSize: 12,
-        lineHeight: 18,
-    },
-
+    registerDescription: {},
     section: {
         marginTop: 24,
     },
-
     sectionTitle: {
-        color: colors.muted,
-        fontSize: 12,
         fontWeight: '700',
         letterSpacing: 0.6,
         marginBottom: 12,
     },
-
     dependentList: {
         gap: 12,
     },
-
     pressed: {
         opacity: 0.8,
     },
-
     bottomArea: {
         backgroundColor: 'transparent',
     },
-
     alertCard: {
         minHeight: 80,
         marginTop: 16,
@@ -620,28 +744,19 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        backgroundColor: '#FFFFFF80',
-        borderWidth: 1,
-        borderColor: colors.inactive,
         borderRadius: 18,
     },
-
     alertIcon: {
         width: 36,
         height: 36,
         borderRadius: 12,
-        backgroundColor: colors.inactive,
         alignItems: 'center',
         justifyContent: 'center',
     },
-
     alertTitle: {
-        color: colors.ink,
-        fontSize: 15,
         fontWeight: '600',
         marginBottom: 4,
     },
-
     vaccineRegisterCard: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -650,29 +765,16 @@ const styles = StyleSheet.create({
         marginTop: 16,
         padding: 18,
         borderRadius: 22,
-        borderWidth: 1,
-        borderColor: '#E9B9B4',
-        backgroundColor: '#FBE8E5',
     },
-
     vaccineRegisterTitle: {
-        color: '#8C3535',
-        fontSize: 17,
         fontWeight: '700',
         marginBottom: 6,
     },
-
-    vaccineRegisterDescription: {
-        color: '#785653',
-        fontSize: 13,
-        lineHeight: 19,
-    },
-
+    vaccineRegisterDescription: {},
     registerArrow: {
         width: 42,
         height: 42,
         borderRadius: 14,
-        backgroundColor: '#FFFFFFA6',
         alignItems: 'center',
         justifyContent: 'center',
     },

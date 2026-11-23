@@ -26,11 +26,11 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../services/firebaseConfig';
 import { usePerfilAtivo } from '../contexts/PerfilAtivoContext';
+import { useAcessibilidade } from '../contexts/AcessibilidadeContext';
 
 import { AuthField } from '../components/AuthField';
 import { BottomBar } from '../components/BottomBar';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { colors } from '../theme/colors';
 
 type Props = {
     onInicio: () => void;
@@ -134,6 +134,7 @@ export default function DependentesScreen({
     onAbrirHistorico,
 }: Props) {
     const { selecionarPerfil } = usePerfilAtivo();
+    const { palette, fs, modalAnimationType, abrirAcessibilidade } = useAcessibilidade();
 
     const [dependentes, setDependentes] = useState<Dependente[]>([]);
     const [carregando, setCarregando] = useState(true);
@@ -341,32 +342,85 @@ export default function DependentesScreen({
 
     return (
         <SafeAreaProvider>
-            <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-                <View pointerEvents="none" style={styles.background} />
+            <SafeAreaView
+                style={[styles.container, { backgroundColor: palette.pageBg }]}
+                edges={['top', 'left', 'right']}
+            >
+                <View
+                    pointerEvents="none"
+                    style={[
+                        styles.background,
+                        {
+                            backgroundColor: palette.pageBg,
+                            backgroundImage: palette.pageGradient,
+                        },
+                    ]}
+                />
                 <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
                     <View style={styles.header}>
-                        <View style={styles.headerCircle}>
-                            <Menu size={20} color={colors.ink} />
-                        </View>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Abrir configurações de acessibilidade"
+                            onPress={abrirAcessibilidade}
+                            style={[
+                                styles.headerCircle,
+                                {
+                                    backgroundColor: palette.white,
+                                    borderColor: palette.border,
+                                    borderWidth: palette.isHighContrast ? 2 : 0,
+                                },
+                            ]}
+                        >
+                            <Menu size={20} color={palette.ink} />
+                        </Pressable>
 
-                        <Text style={styles.title}>Dependentes</Text>
+                        <Text style={[styles.title, { color: palette.ink, fontSize: fs(18) }]}>
+                            Dependentes
+                        </Text>
 
                         <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel="Abrir perfil"
+                            accessibilityLabel="Abrir opções da conta"
                             onPress={onAbrirPerfil}
-                            style={styles.headerCircle}
+                            style={[
+                                styles.headerCircle,
+                                {
+                                    backgroundColor: palette.white,
+                                    borderColor: palette.border,
+                                    borderWidth: palette.isHighContrast ? 2 : 0,
+                                },
+                            ]}
                         >
-                            <UserRound size={20} color={colors.ink} />
+                            <UserRound size={20} color={palette.ink} />
                         </Pressable>
                     </View>
 
-                    <Text style={styles.sectionTitle}>SEUS DEPENDENTES</Text>
+                    <Text
+                        style={[
+                            styles.sectionTitle,
+                            { color: palette.muted, fontSize: fs(12) },
+                        ]}
+                    >
+                        SEUS DEPENDENTES
+                    </Text>
 
                     {carregando ? (
-                        <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 24 }} />
+                        <ActivityIndicator
+                            size="large"
+                            color={palette.primarySolid}
+                            style={{ marginVertical: 24 }}
+                        />
                     ) : dependentes.length === 0 ? (
-                        <Text style={styles.description}>
+                        <Text
+                            style={[
+                                styles.description,
+                                {
+                                    color: palette.muted,
+                                    fontSize: fs(13),
+                                    lineHeight: fs(19),
+                                },
+                            ]}
+                        >
                             Nenhum dependente cadastrado.
                         </Text>
                     ) : (
@@ -384,26 +438,49 @@ export default function DependentesScreen({
                                     }
                                     style={[
                                         styles.card,
-                                        { borderColor: dependente.cor },
+                                        {
+                                            borderColor: dependente.cor,
+                                            borderWidth: palette.isHighContrast ? 2.5 : 1.5,
+                                            backgroundColor: palette.back,
+                                        },
                                     ]}
                                 >
                                     <View
                                         style={[
                                             styles.avatar,
-                                            { backgroundColor: `${dependente.cor}18` },
+                                            { backgroundColor: `${dependente.cor}22` },
                                         ]}
                                     >
-                                        <Text style={styles.initials}>
+                                        <Text
+                                            style={[
+                                                styles.initials,
+                                                { color: palette.ink, fontSize: fs(16) },
+                                            ]}
+                                        >
                                             {dependente.iniciais}
                                         </Text>
                                     </View>
 
                                     <View style={styles.information}>
-                                        <Text style={styles.name}>
+                                        <Text
+                                            style={[
+                                                styles.name,
+                                                { color: palette.ink, fontSize: fs(16) },
+                                            ]}
+                                        >
                                             {dependente.nome}
                                         </Text>
 
-                                        <Text style={styles.description}>
+                                        <Text
+                                            style={[
+                                                styles.description,
+                                                {
+                                                    color: palette.muted,
+                                                    fontSize: fs(13),
+                                                    lineHeight: fs(19),
+                                                },
+                                            ]}
+                                        >
                                             {dependente.parentesco} • {dependente.idade}{' '}
                                             {dependente.idade === 1 ? 'ano' : 'anos'}
                                             {dependente.gestante ? ' • Gestante' : ''}
@@ -417,7 +494,7 @@ export default function DependentesScreen({
                                         ]}
                                     />
 
-                                    <ChevronRight size={20} color={colors.muted} />
+                                    <ChevronRight size={20} color={palette.muted} />
                                 </Pressable>
                             ))}
                         </View>
@@ -426,7 +503,7 @@ export default function DependentesScreen({
                     <PrimaryButton
                         label="Adicionar Dependente"
                         onPress={abrirModalCadastro}
-                        style={styles.addButton}
+                        style={[styles.addButton, { backgroundColor: palette.primary }]}
                     />
                 </ScrollView>
 
@@ -446,18 +523,32 @@ export default function DependentesScreen({
                 <Modal
                     visible={dependenteSelecionado !== null}
                     transparent
-                    animationType="fade"
+                    animationType={modalAnimationType}
                     onRequestClose={() => setDependenteSelecionado(null)}
                 >
-                    <View style={styles.overlay}>
+                    <View style={[styles.overlay, { backgroundColor: palette.overlay }]}>
                         <Pressable
                             style={styles.backdrop}
                             onPress={() => setDependenteSelecionado(null)}
                         />
 
                         {dependenteSelecionado && (
-                            <View style={styles.sheet}>
-                                <Text style={styles.sheetTitle}>
+                            <View
+                                style={[
+                                    styles.sheet,
+                                    {
+                                        backgroundColor: palette.back,
+                                        borderColor: palette.border,
+                                        borderWidth: palette.borderWidth,
+                                    },
+                                ]}
+                            >
+                                <Text
+                                    style={[
+                                        styles.sheetTitle,
+                                        { color: palette.ink, fontSize: fs(20) },
+                                    ]}
+                                >
                                     {dependenteSelecionado.nome}
                                 </Text>
 
@@ -468,9 +559,17 @@ export default function DependentesScreen({
 
                                 <Pressable
                                     onPress={() => abrirModalEdicao(dependenteSelecionado)}
-                                    style={styles.secondaryActionButton}
+                                    style={[
+                                        styles.secondaryActionButton,
+                                        { borderColor: palette.primarySolid },
+                                    ]}
                                 >
-                                    <Text style={styles.secondaryActionText}>
+                                    <Text
+                                        style={[
+                                            styles.secondaryActionText,
+                                            { color: palette.ink, fontSize: fs(15) },
+                                        ]}
+                                    >
                                         Editar dependente
                                     </Text>
                                 </Pressable>
@@ -479,7 +578,14 @@ export default function DependentesScreen({
                                     onPress={() => setDependenteSelecionado(null)}
                                     style={styles.cancelButton}
                                 >
-                                    <Text style={styles.cancelText}>Cancelar</Text>
+                                    <Text
+                                        style={[
+                                            styles.cancelText,
+                                            { color: palette.muted, fontSize: fs(15) },
+                                        ]}
+                                    >
+                                        Cancelar
+                                    </Text>
                                 </Pressable>
                             </View>
                         )}
@@ -490,24 +596,38 @@ export default function DependentesScreen({
                 <Modal
                     visible={modalFormularioAberto}
                     transparent
-                    animationType="fade"
+                    animationType={modalAnimationType}
                     onRequestClose={() => setModalFormularioAberto(false)}
                 >
                     <KeyboardAvoidingView
                         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                        style={styles.overlay}
+                        style={[styles.overlay, { backgroundColor: palette.overlay }]}
                     >
                         <Pressable
                             style={styles.backdrop}
                             onPress={() => setModalFormularioAberto(false)}
                         />
 
-                        <View style={styles.sheet}>
+                        <View
+                            style={[
+                                styles.sheet,
+                                {
+                                    backgroundColor: palette.back,
+                                    borderColor: palette.border,
+                                    borderWidth: palette.borderWidth,
+                                },
+                            ]}
+                        >
                             <ScrollView
                                 showsVerticalScrollIndicator={false}
                                 keyboardShouldPersistTaps="handled"
                             >
-                                <Text style={styles.sheetTitle}>
+                                <Text
+                                    style={[
+                                        styles.sheetTitle,
+                                        { color: palette.ink, fontSize: fs(20) },
+                                    ]}
+                                >
                                     {editandoId ? 'Editar Dependente' : 'Novo Dependente'}
                                 </Text>
 
@@ -535,7 +655,14 @@ export default function DependentesScreen({
                                     onChangeText={formatarData}
                                 />
 
-                                <Text style={styles.fieldLabel}>SEXO</Text>
+                                <Text
+                                    style={[
+                                        styles.fieldLabel,
+                                        { color: palette.text, fontSize: fs(13) },
+                                    ]}
+                                >
+                                    SEXO
+                                </Text>
                                 <View style={styles.sexoRow}>
                                     {opcoesSexo.map(opcao => (
                                         <Pressable
@@ -543,35 +670,94 @@ export default function DependentesScreen({
                                             onPress={() => selecionarSexo(opcao)}
                                             style={[
                                                 styles.sexoOption,
-                                                sexo === opcao && styles.sexoSelected,
+                                                {
+                                                    borderColor: palette.border,
+                                                    backgroundColor: palette.cardBg,
+                                                },
+                                                sexo === opcao && {
+                                                    backgroundColor: palette.mint,
+                                                    borderColor: palette.primarySolid,
+                                                    borderWidth: 2,
+                                                },
                                             ]}
                                         >
-                                            <Text style={styles.sexoText}>{opcao}</Text>
+                                            <Text
+                                                style={[
+                                                    styles.sexoText,
+                                                    { color: palette.ink, fontSize: fs(13) },
+                                                ]}
+                                            >
+                                                {opcao}
+                                            </Text>
                                         </Pressable>
                                     ))}
                                 </View>
-                                <Text style={styles.sexoHint}>
+                                <Text
+                                    style={[
+                                        styles.sexoHint,
+                                        {
+                                            color: palette.muted,
+                                            fontSize: fs(11),
+                                            lineHeight: fs(16),
+                                        },
+                                    ]}
+                                >
                                     Solicitamos essa informação apenas para calcular as sugestões de vacinas recomendadas para o perfil.
                                 </Text>
 
                                 {sexo === 'feminino' && (
-                                    <View style={styles.gestanteBox}>
+                                    <View
+                                        style={[
+                                            styles.gestanteBox,
+                                            {
+                                                borderColor: palette.border,
+                                                borderWidth: palette.borderWidth,
+                                                backgroundColor: palette.cardBg,
+                                            },
+                                        ]}
+                                    >
                                         <View style={styles.gestanteTextos}>
-                                            <Text style={styles.gestanteTitulo}>Está gestante?</Text>
-                                            <Text style={styles.gestanteSubtitulo}>
+                                            <Text
+                                                style={[
+                                                    styles.gestanteTitulo,
+                                                    { color: palette.ink, fontSize: fs(14) },
+                                                ]}
+                                            >
+                                                Está gestante?
+                                            </Text>
+                                            <Text
+                                                style={[
+                                                    styles.gestanteSubtitulo,
+                                                    {
+                                                        color: palette.muted,
+                                                        fontSize: fs(11),
+                                                        lineHeight: fs(16),
+                                                    },
+                                                ]}
+                                            >
                                                 Ativa vacinas do pré-natal (dTpa e VVSR) e oculta doses contraindicadas na gestação.
                                             </Text>
                                         </View>
                                         <Switch
                                             value={gestante}
                                             onValueChange={setGestante}
-                                            trackColor={{ false: colors.border, true: colors.primary }}
+                                            trackColor={{
+                                                false: palette.border,
+                                                true: palette.primarySolid,
+                                            }}
                                             thumbColor="#FFFFFF"
                                         />
                                     </View>
                                 )}
 
-                                <Text style={styles.fieldLabel}>COR</Text>
+                                <Text
+                                    style={[
+                                        styles.fieldLabel,
+                                        { color: palette.text, fontSize: fs(13) },
+                                    ]}
+                                >
+                                    COR
+                                </Text>
                                 <View style={styles.colorRow}>
                                     {coresDisponiveis.map(cor => (
                                         <Pressable
@@ -580,7 +766,10 @@ export default function DependentesScreen({
                                             style={[
                                                 styles.colorOption,
                                                 { backgroundColor: cor },
-                                                corSelecionada === cor && styles.colorSelected,
+                                                corSelecionada === cor && {
+                                                    borderWidth: 3,
+                                                    borderColor: palette.ink,
+                                                },
                                             ]}
                                         />
                                     ))}
@@ -603,7 +792,14 @@ export default function DependentesScreen({
                                     disabled={salvando}
                                     style={styles.cancelButton}
                                 >
-                                    <Text style={styles.cancelText}>Cancelar</Text>
+                                    <Text
+                                        style={[
+                                            styles.cancelText,
+                                            { color: palette.muted, fontSize: fs(15) },
+                                        ]}
+                                    >
+                                        Cancelar
+                                    </Text>
                                 </Pressable>
                             </ScrollView>
                         </View>
@@ -617,7 +813,6 @@ export default function DependentesScreen({
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
     },
 
     background: {
@@ -626,11 +821,6 @@ const styles = StyleSheet.create({
         right: 0,
         bottom: 0,
         left: 0,
-        backgroundColor: '#FFFFFF',
-        backgroundImage: [
-            'radial-gradient(ellipse at 0% 0%, #dff3d7 15%, #99d5be00 75%)',
-            'radial-gradient(ellipse at 100% 100%, #dff3d7 15%, #99d5be00 75%)',
-        ].join(', '),
     },
 
     content: {
@@ -655,7 +845,6 @@ const styles = StyleSheet.create({
         width: 44,
         height: 44,
         borderRadius: 22,
-        backgroundColor: colors.white,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -663,14 +852,10 @@ const styles = StyleSheet.create({
     title: {
         flex: 1,
         textAlign: 'center',
-        color: colors.ink,
-        fontSize: 18,
         fontWeight: '700',
     },
 
     sectionTitle: {
-        color: colors.muted,
-        fontSize: 12,
         fontWeight: '700',
         marginBottom: 16,
     },
@@ -685,9 +870,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 10,
         padding: 14,
-        borderWidth: 1.5,
         borderRadius: 22,
-        backgroundColor: colors.back,
     },
 
     avatar: {
@@ -699,8 +882,6 @@ const styles = StyleSheet.create({
     },
 
     initials: {
-        color: colors.ink,
-        fontSize: 16,
         fontWeight: '700',
     },
 
@@ -709,17 +890,11 @@ const styles = StyleSheet.create({
     },
 
     name: {
-        color: colors.ink,
-        fontSize: 16,
         fontWeight: '700',
         marginBottom: 5,
     },
 
-    description: {
-        color: colors.muted,
-        fontSize: 13,
-        lineHeight: 19,
-    },
+    description: {},
 
     colorMark: {
         width: 30,
@@ -732,7 +907,6 @@ const styles = StyleSheet.create({
         width: 'auto',
         maxWidth: '100%',
         marginTop: 24,
-        backgroundColor: colors.primary,
     },
 
     bottomArea: {
@@ -743,7 +917,6 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'center',
         padding: 24,
-        backgroundColor: '#00000055',
     },
 
     backdrop: {
@@ -761,12 +934,9 @@ const styles = StyleSheet.create({
         alignSelf: 'center',
         padding: 24,
         borderRadius: 24,
-        backgroundColor: colors.back,
     },
 
     sheetTitle: {
-        color: colors.ink,
-        fontSize: 20,
         fontWeight: '700',
         marginBottom: 16,
     },
@@ -775,7 +945,6 @@ const styles = StyleSheet.create({
         minHeight: 48,
         borderRadius: 24,
         borderWidth: 1.5,
-        borderColor: colors.primary,
         alignItems: 'center',
         justifyContent: 'center',
         marginTop: 12,
@@ -783,14 +952,10 @@ const styles = StyleSheet.create({
     },
 
     secondaryActionText: {
-        color: colors.ink,
-        fontSize: 15,
         fontWeight: '700',
     },
 
     fieldLabel: {
-        color: colors.text,
-        fontSize: 13,
         fontWeight: '700',
         marginTop: 8,
         marginBottom: 10,
@@ -803,9 +968,6 @@ const styles = StyleSheet.create({
     },
 
     sexoHint: {
-        color: colors.muted,
-        fontSize: 11,
-        lineHeight: 16,
         marginBottom: 12,
     },
 
@@ -817,9 +979,6 @@ const styles = StyleSheet.create({
         marginBottom: 12,
         padding: 12,
         borderRadius: 14,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: '#FFFFFF',
     },
 
     gestanteTextos: {
@@ -828,16 +987,10 @@ const styles = StyleSheet.create({
     },
 
     gestanteTitulo: {
-        color: colors.ink,
-        fontSize: 14,
         fontWeight: '700',
     },
 
-    gestanteSubtitulo: {
-        color: colors.muted,
-        fontSize: 11,
-        lineHeight: 16,
-    },
+    gestanteSubtitulo: {},
 
     colorRow: {
         flexDirection: 'row',
@@ -850,20 +1003,12 @@ const styles = StyleSheet.create({
         minHeight: 40,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: colors.border,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 8,
     },
 
-    sexoSelected: {
-        backgroundColor: colors.mint,
-        borderColor: colors.primary,
-    },
-
     sexoText: {
-        color: colors.ink,
-        fontSize: 13,
         fontWeight: '600',
     },
 
@@ -871,11 +1016,6 @@ const styles = StyleSheet.create({
         width: 63,
         height: 32,
         borderRadius: 20,
-    },
-
-    colorSelected: {
-        borderWidth: 3,
-        borderColor: colors.ink,
     },
 
     cancelButton: {
@@ -886,8 +1026,6 @@ const styles = StyleSheet.create({
     },
 
     cancelText: {
-        color: colors.muted,
-        fontSize: 15,
         fontWeight: '600',
     },
 });

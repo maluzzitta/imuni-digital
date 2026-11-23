@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, getDoc, onSnapshot } from 'firebase/firestore';
+import { onAuthStateChanged } from 'firebase/auth';
+import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../services/firebaseConfig';
 import { usePerfilAtivo } from '../contexts/PerfilAtivoContext';
 import {
@@ -13,6 +14,10 @@ const RESULTADO_VAZIO: ResultadoCalculoVacinal = {
     proximaVacina: null,
     pendentes: [],
     futuras: [],
+};
+
+type PerfilComId = PerfilCalculo & {
+    alvoId: string;
 };
 
 function normalizarDataFirestore(valor: any): string {
@@ -35,38 +40,54 @@ function normalizarDataFirestore(valor: any): string {
 
 export function useCalculoVacinal() {
     const { perfilAtivo } = usePerfilAtivo();
-    const [perfilDados, setPerfilDados] = useState<PerfilCalculo | null>(null);
+    const [userId, setUserId] = useState<string | null>(auth.currentUser?.uid || null);
+    const [perfilDados, setPerfilDados] = useState<PerfilComId | null>(null);
     const [resultado, setResultado] = useState<ResultadoCalculoVacinal>(RESULTADO_VAZIO);
     const [carregandoPerfil, setCarregandoPerfil] = useState(true);
     const [carregandoVacinas, setCarregandoVacinas] = useState(true);
 
-    // 1. Busca dataNascimento, sexo e gestante do titular ou do dependente ativo
+    const isDependente = perfilAtivo?.tipo === 'dependente';
+    const alvoAtualId = isDependente ? perfilAtivo?.id || null : userId;
+
     useEffect(() => {
-        let ativo = true;
+        const unsubAuth = onAuthStateChanged(auth, user => {
+            setUserId(user?.uid || null);
+        });
+        return () => unsubAuth();
+    }, []);
 
-        async function carregarPerfil() {
-            const userId = auth.currentUser?.uid;
-            if (!userId) {
-                if (ativo) {
-                    setPerfilDados(null);
-                    setCarregandoPerfil(false);
-                }
-                return;
-            }
+    useEffect(() => {
+        if (!userId || !alvoAtualId) {
+            setPerfilDados(null);
+            setResultado(RESULTADO_VAZIO);
+            setCarregandoPerfil(false);
+            setCarregandoVacinas(false);
+            return;
+        }
 
-            setCarregandoPerfil(true);
-            try {
-                const ref =
-                    perfilAtivo?.tipo === 'dependente'
-                        ? doc(db, 'dependentes', perfilAtivo.id)
-                        : doc(db, 'usuarios', userId);
+        setCarregandoPerfil(true);
+        setCarregandoVacinas(true);
+        setPerfilDados(null);
+        setResultado(RESULTADO_VAZIO);
 
-                const snap = await getDoc(ref);
-                if (!ativo) return;
+        const ref = isDependente
+            ? doc(db, 'dependentes', alvoAtualId)
+            : doc(db, 'usuarios', userId);
 
+        const unsubscribePerfil = onSnapshot(
+            ref,
+            snap => {
                 if (snap.exists()) {
                     const d = snap.data();
+
+                    if (isDependente && d.responsavelUID && d.responsavelUID !== userId) {
+                        setPerfilDados(null);
+                        setCarregandoPerfil(false);
+                        return;
+                    }
+
                     setPerfilDados({
+                        alvoId: alvoAtualId,
                         dataNascimento: normalizarDataFirestore(d.dataNascimento || d.nascimento),
                         sexo: d.sexo || '',
                         gestante: Boolean(d.gestante),
@@ -74,37 +95,37 @@ export function useCalculoVacinal() {
                 } else {
                     setPerfilDados(null);
                 }
-            } catch (erro) {
-                console.error('Erro ao buscar perfil para cálculo vacinal:', erro);
-                if (ativo) setPerfilDados(null);
-            } finally {
-                if (ativo) setCarregandoPerfil(false);
-            }
-        }
+                setCarregandoPerfil(false);
+            },
+            erro => {
+                console.error('Erro ao escutar perfil para cálculo vacinal:', erro);
+                setPerfilDados(null);
+                setCarregandoPerfil(false);
+            },
+        );
 
-        carregarPerfil();
-        return () => {
-            ativo = false;
-        };
-    }, [perfilAtivo]);
+        return () => unsubscribePerfil();
+    }, [userId, alvoAtualId, isDependente]);
 
-    // 2. Escuta as vacinas do Firestore em tempo real e recalcula automaticamente
     useEffect(() => {
         if (carregandoPerfil) return;
 
-        const userId = auth.currentUser?.uid;
-        if (!userId || !perfilDados || !perfilDados.dataNascimento) {
+        if (
+            !userId ||
+            !alvoAtualId ||
+            !perfilDados ||
+            perfilDados.alvoId !== alvoAtualId ||
+            !perfilDados.dataNascimento
+        ) {
             setResultado(RESULTADO_VAZIO);
             setCarregandoVacinas(false);
             return;
         }
 
         setCarregandoVacinas(true);
-        const isDependente = perfilAtivo?.tipo === 'dependente';
-        const pacienteId = isDependente ? perfilAtivo.id : userId;
 
         const vacinasRef = collection(db, 'usuarios', userId, 'vacinas');
-        const unsubscribe = onSnapshot(
+        const unsubscribeVacinas = onSnapshot(
             vacinasRef,
             snapshot => {
                 const historico: VacinaHistorico[] = [];
@@ -112,7 +133,7 @@ export function useCalculoVacinal() {
                 snapshot.forEach(docSnap => {
                     const data = docSnap.data();
                     const pertenceAoPerfil = isDependente
-                        ? data.pacienteId === pacienteId
+                        ? data.pacienteId === alvoAtualId
                         : !data.pacienteId || data.pacienteId === userId;
 
                     if (pertenceAoPerfil) {
@@ -121,6 +142,11 @@ export function useCalculoVacinal() {
                             nome: data.nome || data.vacina || '',
                             dataAplicacao: normalizarDataFirestore(data.dataAplicacao || data.data),
                             dose: data.dose || '',
+                            vacinaOficialSus:
+                                typeof data.vacinaOficialSus === 'boolean'
+                                    ? data.vacinaOficialSus
+                                    : null,
+                            codigoSus: data.codigoSus || null,
                         });
                     }
                 });
@@ -135,13 +161,13 @@ export function useCalculoVacinal() {
             },
         );
 
-        return () => unsubscribe();
-    }, [perfilDados, perfilAtivo, carregandoPerfil]);
+        return () => unsubscribeVacinas();
+    }, [userId, alvoAtualId, isDependente, perfilDados, carregandoPerfil]);
 
     const carregando = carregandoPerfil || carregandoVacinas;
 
     return {
-        ...resultado, // proximaVacina, pendentes, futuras
+        ...resultado,
         carregando,
         perfilIncompleto: !carregando && !perfilDados?.dataNascimento,
     };

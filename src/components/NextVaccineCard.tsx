@@ -1,105 +1,186 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { ArrowRight } from "lucide-react-native";
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ArrowRight } from 'lucide-react-native';
 
-import { colors } from "../theme/colors";
+import { useAcessibilidade } from '../contexts/AcessibilidadeContext';
+
+export type NextVaccineStatus = 'atrasada' | 'pendente' | 'proxima' | 'em-dia' | 'incompleto';
 
 type Props = {
     name?: string;
     color?: string;
     vaccine: string;
     days: number;
+    status?: NextVaccineStatus;
+    subtitle?: string;
     onPress?: () => void;
 };
 
 export function NextVaccineCard({
     name = 'Você',
-    color = colors.primary,
+    color,
     vaccine,
     days,
+    status = 'proxima',
+    subtitle,
     onPress,
 }: Props) {
+    const { palette, fs } = useAcessibilidade();
+    const semPendencia = status === 'em-dia' || status === 'incompleto';
+    const corBadge = color || palette.text;
+
+    const textoAcessibilidade = semPendencia
+        ? `Situação vacinal de ${name}: ${vaccine}`
+        : status === 'atrasada'
+          ? `Próxima vacina de ${name}: ${vaccine}, em atraso`
+          : status === 'pendente' || days <= 0
+            ? `Próxima vacina de ${name}: ${vaccine}, disponível hoje`
+            : `Próxima vacina de ${name}: ${vaccine}, em ${days} ${days === 1 ? 'dia' : 'dias'}`;
+
     return (
-        <Pressable 
-            onPress={onPress} 
+        <Pressable
+            onPress={onPress}
             disabled={!onPress}
             accessibilityRole="button"
             accessibilityState={{ disabled: !onPress }}
-            accessibilityLabel={`Próxima vacina: ${vaccine}, em ${days} dias`}
-            style= {({ pressed }) => [
+            accessibilityLabel={textoAcessibilidade}
+            style={({ pressed }) => [
                 styles.card,
+                {
+                    borderColor: palette.isHighContrast ? palette.border : palette.inactive,
+                    borderWidth: palette.borderWidth,
+                    backgroundColor: palette.mint,
+                    backgroundImage: palette.nextCardGradient,
+                },
                 pressed && styles.pressed,
-            ]}>
-            
-            <Text style={styles.title}>Próxima vacina de</Text>
-            
-            <View style={styles.badge}>
-                <Text style={[styles.badgeText, { color }]}>{name}</Text>
+            ]}
+        >
+            <Text style={[styles.title, { color: palette.text, fontSize: fs(19) }]}>
+                Próxima vacina de
+            </Text>
+
+            <View
+                style={[
+                    styles.badge,
+                    {
+                        backgroundColor: palette.isDark ? '#00000055' : '#FFFFFFB3',
+                        borderColor: palette.border,
+                        borderWidth: palette.isHighContrast ? 1 : 0,
+                    },
+                ]}
+            >
+                <Text style={[styles.badgeText, { color: corBadge, fontSize: fs(14) }]}>
+                    {name}
+                </Text>
             </View>
 
-            <View style={styles.details}>
-                <View style={styles.countdown}>
-                    <Text style={styles.number}>{days}</Text>
-                    <Text style={styles.days}>dias</Text>
-                </View>
+            {semPendencia ? (
+                <View style={styles.details}>
+                    <View style={styles.emptyInfo}>
+                        <Text style={[styles.vaccineName, { color: palette.ink, fontSize: fs(15) }]}>
+                            {vaccine}
+                        </Text>
+                        {subtitle ? (
+                            <Text style={[styles.subtitleText, { color: palette.text, fontSize: fs(12) }]}>
+                                {subtitle}
+                            </Text>
+                        ) : null}
+                    </View>
 
-                <View style={styles.vaccine}>
-                    <Text style={styles.caption}>Vacina</Text>
-                    <Text style={styles.vaccineName}>{vaccine}</Text>
+                    <View
+                        style={[
+                            styles.arrow,
+                            { backgroundColor: palette.isDark ? palette.white : '#FFFFFFB3' },
+                        ]}
+                    >
+                        <ArrowRight size={22} color={palette.text} />
+                    </View>
                 </View>
+            ) : (
+                <View style={styles.details}>
+                    <View style={styles.countdown}>
+                        {status === 'atrasada' ? (
+                            <Text
+                                style={[
+                                    styles.statusHighlight,
+                                    { color: palette.danger, fontSize: fs(19) },
+                                ]}
+                            >
+                                Em atraso
+                            </Text>
+                        ) : status === 'pendente' || days <= 0 ? (
+                            <Text
+                                style={[
+                                    styles.statusHighlight,
+                                    { color: palette.text, fontSize: fs(20) },
+                                ]}
+                            >
+                                Hoje
+                            </Text>
+                        ) : (
+                            <>
+                                <Text style={[styles.number, { color: palette.text, fontSize: fs(46) }]}>
+                                    {days}
+                                </Text>
+                                <Text style={[styles.days, { color: palette.text, fontSize: fs(14) }]}>
+                                    {days === 1 ? 'dia' : 'dias'}
+                                </Text>
+                            </>
+                        )}
+                    </View>
 
-                <View style={styles.arrow}>
-                    <ArrowRight size={22} color={colors.text} />
+                    <View style={[styles.vaccine, { borderLeftColor: palette.border }]}>
+                        <Text style={[styles.caption, { color: palette.text, fontSize: fs(12) }]}>
+                            Vacina
+                        </Text>
+                        <Text style={[styles.vaccineName, { color: palette.ink, fontSize: fs(15) }]}>
+                            {vaccine}
+                        </Text>
+                        {subtitle ? (
+                            <Text style={[styles.subtitleText, { color: palette.text, fontSize: fs(12) }]}>
+                                {subtitle}
+                            </Text>
+                        ) : null}
+                    </View>
+
+                    <View
+                        style={[
+                            styles.arrow,
+                            { backgroundColor: palette.isDark ? palette.white : '#FFFFFFB3' },
+                        ]}
+                    >
+                        <ArrowRight size={22} color={palette.text} />
+                    </View>
                 </View>
-            </View>
+            )}
         </Pressable>
     );
-};
+}
 
 const styles = StyleSheet.create({
     card: {
         padding: 18,
         borderRadius: 26,
         overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: colors.inactive,
-        backgroundColor: colors.mint,
-
-        backgroundImage: [
-            'radial-gradient(ellipse at 80% 50%, #00bf633b 0%, #00bf6303 65%)',
-            'radial-gradient(ellipse at 70% 5%, #bef3be 0%, #b8f0a200 65%)',
-            'radial-gradient(ellipse at 0% 100%, #ddf8d2 0%, #d3ffc200 75%)',
-            'radial-gradient(ellipse at 100% 0%, #eeffe8 0%, #eeffe800 65%)',
-        ].join(', '),
     },
-
     badge: {
         alignSelf: 'flex-start',
-        backgroundColor: '#FFFFFF80',
         borderRadius: 20,
         paddingHorizontal: 12,
         paddingVertical: 5,
         marginBottom: 8,
     },
-
     badgeText: {
-        color: colors.text,
-        fontSize: 14,
         fontWeight: '700',
     },
-
     title: {
-        color: colors.text,
-        fontSize: 19,
         fontWeight: '700',
         marginBottom: 12,
     },
-
     details: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
     },
-
     countdown: {
         flexDirection: 'row',
         alignItems: 'baseline',
@@ -107,47 +188,39 @@ const styles = StyleSheet.create({
         maxWidth: '42%',
         columnGap: 5,
     },
-
     number: {
-        color: colors.text,
-        fontSize: 48,
         fontWeight: '700',
         letterSpacing: -2,
     },
-
-    days: {
-        color: colors.text,
-        fontSize: 14,
+    days: {},
+    statusHighlight: {
+        fontWeight: '700',
     },
-
     vaccine: {
         flex: 1,
         borderLeftWidth: 1,
-        borderLeftColor: '#1E5F4640',
         paddingLeft: 12,
     },
-
+    emptyInfo: {
+        flex: 1,
+        paddingVertical: 6,
+    },
     caption: {
-        color: colors.text,
-        fontSize: 12,
         marginBottom: 4,
     },
-
     vaccineName: {
-        color: colors.ink,
-        fontSize: 15,
         fontWeight: '700',
     },
-
+    subtitleText: {
+        marginTop: 4,
+    },
     arrow: {
         width: 40,
         height: 40,
         borderRadius: 14,
-        backgroundColor: '#FFFFFFB3',
         alignItems: 'center',
         justifyContent: 'center',
     },
-
     pressed: {
         opacity: 0.85,
     },

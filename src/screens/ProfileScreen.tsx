@@ -17,11 +17,11 @@ import { Menu, UserRound } from 'lucide-react-native';
 
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../services/firebaseConfig';
+import { useAcessibilidade } from '../contexts/AcessibilidadeContext';
 
 import { AuthField } from '../components/AuthField';
 import { BottomBar } from '../components/BottomBar';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { colors } from '../theme/colors';
 
 type Props = {
     onInicio: () => void;
@@ -74,6 +74,8 @@ export default function ProfileScreen({
     onAbrirVacinas,
     onAbrirHistorico,
 }: Props) {
+    const { palette, fs, modalAnimationType, abrirAcessibilidade } = useAcessibilidade();
+
     const [carregando, setCarregando] = useState(true);
     const [usuario, setUsuario] = useState<DadosUsuario>({
         nome: 'Usuário',
@@ -224,60 +226,180 @@ export default function ProfileScreen({
 
     return (
         <SafeAreaProvider>
-            <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-                <View pointerEvents="none" style={styles.background} />
+            <SafeAreaView
+                style={[styles.container, { backgroundColor: palette.pageBg }]}
+                edges={['top', 'left', 'right']}
+            >
+                <View
+                    pointerEvents="none"
+                    style={[
+                        styles.background,
+                        {
+                            backgroundColor: palette.pageBg,
+                            backgroundImage: palette.pageGradient,
+                        },
+                    ]}
+                />
                 <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
                     <View style={styles.header}>
-                        <View style={styles.headerCircle}>
-                            <Menu size={20} color={colors.ink} />
-                        </View>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Abrir configurações de acessibilidade"
+                            onPress={abrirAcessibilidade}
+                            style={[
+                                styles.headerCircle,
+                                {
+                                    backgroundColor: palette.white,
+                                    borderColor: palette.border,
+                                    borderWidth: palette.isHighContrast ? 2 : 0,
+                                },
+                            ]}
+                        >
+                            <Menu size={20} color={palette.ink} />
+                        </Pressable>
 
-                        <Text style={styles.headerTitle}>Seu Perfil</Text>
+                        <Text
+                            style={[
+                                styles.headerTitle,
+                                { color: palette.ink, fontSize: fs(18) },
+                            ]}
+                        >
+                            Seu Perfil
+                        </Text>
 
-                        <View style={styles.headerCircle}>
-                            <UserRound size={20} color={colors.ink} />
+                        <View
+                            style={[
+                                styles.headerCircle,
+                                {
+                                    backgroundColor: palette.white,
+                                    borderColor: palette.border,
+                                    borderWidth: palette.isHighContrast ? 2 : 0,
+                                },
+                            ]}
+                        >
+                            <UserRound size={20} color={palette.ink} />
                         </View>
                     </View>
 
                     {carregando ? (
-                        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 48 }} />
+                        <ActivityIndicator
+                            size="large"
+                            color={palette.primarySolid}
+                            style={{ marginTop: 48 }}
+                        />
                     ) : (
                         <>
                             <View style={styles.identity}>
-                                <View style={styles.avatar}>
-                                    <Text style={styles.initials}>{gerarIniciais(usuario.nome)}</Text>
+                                <View
+                                    style={[
+                                        styles.avatar,
+                                        {
+                                            borderColor: palette.primarySolid,
+                                            backgroundColor: palette.mint,
+                                        },
+                                    ]}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.initials,
+                                            { color: palette.text, fontSize: fs(34) },
+                                        ]}
+                                    >
+                                        {gerarIniciais(usuario.nome)}
+                                    </Text>
                                 </View>
 
-                                <Text style={styles.userName}>{usuario.nome}</Text>
+                                <Text
+                                    style={[
+                                        styles.userName,
+                                        { color: palette.ink, fontSize: fs(20) },
+                                    ]}
+                                >
+                                    {usuario.nome}
+                                </Text>
                             </View>
 
-                            <View style={styles.infoCard}>
+                            <View
+                                style={[
+                                    styles.infoCard,
+                                    {
+                                        backgroundColor: palette.back,
+                                        borderColor: palette.border,
+                                        borderWidth: palette.borderWidth,
+                                    },
+                                ]}
+                            >
                                 {informacoes.map((item, index) => (
                                     <View
                                         key={item.label}
                                         style={[
                                             styles.infoRow,
-                                            index < informacoes.length - 1 && styles.rowDivider,
+                                            index < informacoes.length - 1 && {
+                                                borderBottomWidth: 1,
+                                                borderBottomColor: palette.border,
+                                            },
                                         ]}
                                     >
-                                        <Text style={styles.infoLabel}>{item.label}</Text>
-                                        <Text style={styles.infoValue}>{item.value}</Text>
+                                        <Text
+                                            style={[
+                                                styles.infoLabel,
+                                                { color: palette.muted, fontSize: fs(12) },
+                                            ]}
+                                        >
+                                            {item.label}
+                                        </Text>
+                                        <Text
+                                            style={[
+                                                styles.infoValue,
+                                                { color: palette.ink, fontSize: fs(15) },
+                                            ]}
+                                        >
+                                            {item.value}
+                                        </Text>
                                     </View>
                                 ))}
                             </View>
 
                             {isFeminino && (
-                                <View style={styles.gestanteBox}>
+                                <View
+                                    style={[
+                                        styles.gestanteBox,
+                                        {
+                                            borderColor: palette.border,
+                                            borderWidth: palette.borderWidth,
+                                            backgroundColor: palette.back,
+                                        },
+                                    ]}
+                                >
                                     <View style={styles.gestanteTextos}>
-                                        <Text style={styles.gestanteTitulo}>Está gestante?</Text>
-                                        <Text style={styles.gestanteSubtitulo}>
+                                        <Text
+                                            style={[
+                                                styles.gestanteTitulo,
+                                                { color: palette.ink, fontSize: fs(14) },
+                                            ]}
+                                        >
+                                            Está gestante?
+                                        </Text>
+                                        <Text
+                                            style={[
+                                                styles.gestanteSubtitulo,
+                                                {
+                                                    color: palette.muted,
+                                                    fontSize: fs(12),
+                                                    lineHeight: fs(17),
+                                                },
+                                            ]}
+                                        >
                                             Ativa recomendações do pré-natal (dTpa e VVSR) e oculta vacinas contraindicadas na gestação.
                                         </Text>
                                     </View>
                                     <Switch
                                         value={usuario.gestante}
                                         onValueChange={alternarGestanteDireto}
-                                        trackColor={{ false: colors.border, true: colors.primary }}
+                                        trackColor={{
+                                            false: palette.border,
+                                            true: palette.primarySolid,
+                                        }}
                                         thumbColor="#FFFFFF"
                                     />
                                 </View>
@@ -286,7 +408,7 @@ export default function ProfileScreen({
                             <PrimaryButton
                                 label="Editar Perfil"
                                 onPress={abrirModalEdicao}
-                                style={styles.editButton}
+                                style={[styles.editButton, { backgroundColor: palette.primary }]}
                             />
                         </>
                     )}
@@ -308,18 +430,34 @@ export default function ProfileScreen({
                 <Modal
                     visible={modalAberto}
                     transparent
-                    animationType="fade"
+                    animationType={modalAnimationType}
                     onRequestClose={() => setModalAberto(false)}
                 >
                     <KeyboardAvoidingView
                         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                        style={styles.overlay}
+                        style={[styles.overlay, { backgroundColor: palette.overlay }]}
                     >
                         <Pressable style={styles.backdrop} onPress={() => setModalAberto(false)} />
 
-                        <View style={styles.sheet}>
+                        <View
+                            style={[
+                                styles.sheet,
+                                {
+                                    backgroundColor: palette.back,
+                                    borderColor: palette.border,
+                                    borderWidth: palette.borderWidth,
+                                },
+                            ]}
+                        >
                             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-                                <Text style={styles.sheetTitle}>Editar Perfil</Text>
+                                <Text
+                                    style={[
+                                        styles.sheetTitle,
+                                        { color: palette.ink, fontSize: fs(20) },
+                                    ]}
+                                >
+                                    Editar Perfil
+                                </Text>
 
                                 <AuthField
                                     label="NOME"
@@ -337,7 +475,14 @@ export default function ProfileScreen({
                                     onChangeText={formatarDataInput}
                                 />
 
-                                <Text style={styles.fieldLabel}>SEXO</Text>
+                                <Text
+                                    style={[
+                                        styles.fieldLabel,
+                                        { color: palette.text, fontSize: fs(13) },
+                                    ]}
+                                >
+                                    SEXO
+                                </Text>
                                 <View style={styles.sexoRow}>
                                     {opcoesSexo.map(opcao => (
                                         <Pressable
@@ -345,10 +490,23 @@ export default function ProfileScreen({
                                             onPress={() => selecionarEditSexo(opcao)}
                                             style={[
                                                 styles.sexoOption,
-                                                editSexo === opcao && styles.sexoSelected,
+                                                {
+                                                    borderColor: palette.border,
+                                                    backgroundColor: palette.cardBg,
+                                                },
+                                                editSexo === opcao && {
+                                                    backgroundColor: palette.mint,
+                                                    borderColor: palette.primarySolid,
+                                                    borderWidth: 2,
+                                                },
                                             ]}
                                         >
-                                            <Text style={styles.sexoText}>
+                                            <Text
+                                                style={[
+                                                    styles.sexoText,
+                                                    { color: palette.ink, fontSize: fs(14) },
+                                                ]}
+                                            >
                                                 {opcao === 'feminino' ? 'Feminino' : 'Masculino'}
                                             </Text>
                                         </Pressable>
@@ -356,17 +514,45 @@ export default function ProfileScreen({
                                 </View>
 
                                 {editSexo === 'feminino' && (
-                                    <View style={[styles.gestanteBox, { backgroundColor: '#FFFFFF' }]}>
+                                    <View
+                                        style={[
+                                            styles.gestanteBox,
+                                            {
+                                                borderColor: palette.border,
+                                                borderWidth: palette.borderWidth,
+                                                backgroundColor: palette.cardBg,
+                                            },
+                                        ]}
+                                    >
                                         <View style={styles.gestanteTextos}>
-                                            <Text style={styles.gestanteTitulo}>Está gestante?</Text>
-                                            <Text style={styles.gestanteSubtitulo}>
+                                            <Text
+                                                style={[
+                                                    styles.gestanteTitulo,
+                                                    { color: palette.ink, fontSize: fs(14) },
+                                                ]}
+                                            >
+                                                Está gestante?
+                                            </Text>
+                                            <Text
+                                                style={[
+                                                    styles.gestanteSubtitulo,
+                                                    {
+                                                        color: palette.muted,
+                                                        fontSize: fs(12),
+                                                        lineHeight: fs(17),
+                                                    },
+                                                ]}
+                                            >
                                                 Ativa recomendações do pré-natal (dTpa e VVSR).
                                             </Text>
                                         </View>
                                         <Switch
                                             value={editGestante}
                                             onValueChange={setEditGestante}
-                                            trackColor={{ false: colors.border, true: colors.primary }}
+                                            trackColor={{
+                                                false: palette.border,
+                                                true: palette.primarySolid,
+                                            }}
                                             thumbColor="#FFFFFF"
                                         />
                                     </View>
@@ -383,7 +569,14 @@ export default function ProfileScreen({
                                     disabled={salvando}
                                     style={styles.cancelButton}
                                 >
-                                    <Text style={styles.cancelText}>Cancelar</Text>
+                                    <Text
+                                        style={[
+                                            styles.cancelText,
+                                            { color: palette.muted, fontSize: fs(15) },
+                                        ]}
+                                    >
+                                        Cancelar
+                                    </Text>
                                 </Pressable>
                             </ScrollView>
                         </View>
@@ -397,7 +590,6 @@ export default function ProfileScreen({
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
     },
 
     background: {
@@ -406,11 +598,6 @@ const styles = StyleSheet.create({
         right: 0,
         bottom: 0,
         left: 0,
-        backgroundColor: '#FFFFFF',
-        backgroundImage: [
-            'radial-gradient(ellipse at 0% 0%, #dff3d7 15%, #99d5be00 75%)',
-            'radial-gradient(ellipse at 100% 100%, #dff3d7 15%, #99d5be00 75%)',
-        ].join(', '),
     },
 
     content: {
@@ -434,14 +621,11 @@ const styles = StyleSheet.create({
         width: 44,
         height: 44,
         borderRadius: 22,
-        backgroundColor: colors.white,
         alignItems: 'center',
         justifyContent: 'center',
     },
 
     headerTitle: {
-        color: colors.ink,
-        fontSize: 18,
         fontWeight: '700',
     },
 
@@ -456,30 +640,21 @@ const styles = StyleSheet.create({
         height: 92,
         borderRadius: 46,
         borderWidth: 2,
-        borderColor: colors.primary,
-        backgroundColor: colors.mint,
         alignItems: 'center',
         justifyContent: 'center',
     },
 
     initials: {
-        color: colors.text,
-        fontSize: 34,
         fontWeight: '700',
     },
 
     userName: {
-        color: colors.ink,
-        fontSize: 20,
         fontWeight: '700',
         marginTop: 14,
         textAlign: 'center',
     },
 
     infoCard: {
-        backgroundColor: colors.back,
-        borderWidth: 1,
-        borderColor: colors.border,
         borderRadius: 12,
         overflow: 'hidden',
     },
@@ -494,23 +669,14 @@ const styles = StyleSheet.create({
         paddingVertical: 14,
     },
 
-    rowDivider: {
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border,
-    },
-
     infoLabel: {
         flexShrink: 1,
         maxWidth: '45%',
-        color: colors.muted,
-        fontSize: 12,
         fontWeight: '700',
     },
 
     infoValue: {
         flex: 1,
-        color: colors.ink,
-        fontSize: 15,
         fontWeight: '600',
         textAlign: 'right',
     },
@@ -523,9 +689,6 @@ const styles = StyleSheet.create({
         marginTop: 16,
         padding: 14,
         borderRadius: 14,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.back,
     },
 
     gestanteTextos: {
@@ -534,20 +697,13 @@ const styles = StyleSheet.create({
     },
 
     gestanteTitulo: {
-        color: colors.ink,
-        fontSize: 14,
         fontWeight: '700',
     },
 
-    gestanteSubtitulo: {
-        color: colors.muted,
-        fontSize: 12,
-        lineHeight: 17,
-    },
+    gestanteSubtitulo: {},
 
     editButton: {
         marginTop: 24,
-        backgroundColor: colors.primary,
     },
 
     bottomArea: {
@@ -558,7 +714,6 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'center',
         padding: 24,
-        backgroundColor: '#00000055',
     },
 
     backdrop: {
@@ -576,19 +731,14 @@ const styles = StyleSheet.create({
         alignSelf: 'center',
         padding: 24,
         borderRadius: 24,
-        backgroundColor: colors.back,
     },
 
     sheetTitle: {
-        color: colors.ink,
-        fontSize: 20,
         fontWeight: '700',
         marginBottom: 16,
     },
 
     fieldLabel: {
-        color: colors.text,
-        fontSize: 13,
         fontWeight: '700',
         marginTop: 8,
         marginBottom: 10,
@@ -605,20 +755,11 @@ const styles = StyleSheet.create({
         minHeight: 42,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: '#FFFFFF',
         alignItems: 'center',
         justifyContent: 'center',
     },
 
-    sexoSelected: {
-        backgroundColor: colors.mint,
-        borderColor: colors.primary,
-    },
-
     sexoText: {
-        color: colors.ink,
-        fontSize: 14,
         fontWeight: '600',
     },
 
@@ -630,8 +771,6 @@ const styles = StyleSheet.create({
     },
 
     cancelText: {
-        color: colors.muted,
-        fontSize: 15,
         fontWeight: '600',
     },
 });

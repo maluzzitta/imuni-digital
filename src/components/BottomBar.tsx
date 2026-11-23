@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { House, CalendarDays, Syringe, Users, History } from 'lucide-react-native';
 
-import { colors } from '../theme/colors';
+import { useAcessibilidade } from '../contexts/AcessibilidadeContext';
 
 export type BottomTab =
     | 'inicio'
@@ -26,10 +26,20 @@ const items = [
 
 export function BottomBar({ activeTab, onNavigate }: Props) {
     const [hoveredTab, setHoveredTab] = useState<BottomTab | null>(null);
+    const { palette, fs } = useAcessibilidade();
 
     return (
         <View style={styles.background}>
-            <View style={styles.bar}>
+            <View
+                style={[
+                    styles.bar,
+                    {
+                        backgroundColor: palette.white,
+                        borderColor: palette.border,
+                        borderWidth: palette.isHighContrast ? 2 : palette.isDark ? 1 : 0,
+                    },
+                ]}
+            >
                 {items.map(item => {
                     const Icon = item.icon;
                     const selected = activeTab === item.id;
@@ -51,7 +61,9 @@ export function BottomBar({ activeTab, onNavigate }: Props) {
                                     <View
                                         style={[
                                             styles.iconContainer,
-                                            (highlighted || pressed) && styles.highlight,
+                                            (highlighted || pressed) && {
+                                                backgroundColor: palette.mint,
+                                            },
                                         ]}
                                     >
                                         <Icon
@@ -59,15 +71,19 @@ export function BottomBar({ activeTab, onNavigate }: Props) {
                                             strokeWidth={1.8}
                                             color={
                                                 highlighted || pressed
-                                                    ? colors.primary
-                                                    : colors.muted
+                                                    ? palette.primarySolid
+                                                    : palette.muted
                                             }
                                         />
                                     </View>
                                     <Text
                                         style={[
                                             styles.label,
-                                            highlighted && styles.selectedLabel,
+                                            {
+                                                color: highlighted ? palette.text : palette.muted,
+                                                fontSize: fs(10),
+                                                fontWeight: highlighted ? '700' : '400',
+                                            },
                                         ]}
                                     >
                                         {item.label}
@@ -96,7 +112,6 @@ const styles = StyleSheet.create({
         alignSelf: 'center',
         paddingHorizontal: 8,
         paddingVertical: 10,
-        backgroundColor: colors.white,
         borderRadius: 44,
         shadowColor: '#1E293B',
         shadowOffset: { width: 0, height: 4 },
@@ -121,18 +136,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
 
-    highlight: {
-        backgroundColor: colors.mint,
-    },
-
     label: {
-        color: colors.muted,
-        fontSize: 10,
         textAlign: 'center',
-    },
-
-    selectedLabel: {
-        color: colors.text,
-        fontWeight: '700',
     },
 });

@@ -21,19 +21,23 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { colors } from '../theme/colors';
 
 type Props = {
+  origemCadastro?: boolean;
   onVoltar: () => void;
   onIrParaDashboard: (mostrarConvite: boolean) => void;
+  onConcluirCadastro?: (registrouVacinas: boolean) => void;
   onAbrirRegistroManual: () => void;
 };
 
 export default function RegistroScreen({
+  origemCadastro = false,
   onVoltar,
   onIrParaDashboard,
+  onConcluirCadastro,
   onAbrirRegistroManual,
 }: Props) {
   const { perfilAtivo } = usePerfilAtivo();
 
-  const [usuarioLogado, setUsuarioLogado] = useState<any>(null);
+  const [usuarioLogado, setUsuarioLogado] = useState<any>(auth.currentUser);
   const [imagemPreview, setImagemPreview] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [vacinaLida, setVacinaLida] = useState(false);
@@ -70,7 +74,8 @@ export default function RegistroScreen({
         return;
       }
 
-      const pacienteId = perfilAtivo?.tipo === 'dependente' ? perfilAtivo.id : userId;
+      const pacienteId =
+        !origemCadastro && perfilAtivo?.tipo === 'dependente' ? perfilAtivo.id : userId;
 
       for (const vacina of vacinasEncontradas) {
         await addDoc(collection(db, 'usuarios', userId, 'vacinas'), {
@@ -116,6 +121,22 @@ export default function RegistroScreen({
     );
   };
 
+  const handleAvancar = () => {
+    if (origemCadastro) {
+      onConcluirCadastro?.(vacinaLida);
+      return;
+    }
+    onIrParaDashboard(!vacinaLida);
+  };
+
+  const labelBotaoPrincipal = origemCadastro
+    ? vacinaLida
+      ? 'Concluir e Ir para Login'
+      : 'Pular e Ir para Login'
+    : vacinaLida
+      ? 'Concluir e Ir para Início'
+      : 'Pular por agora';
+
   return (
     <View style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
@@ -123,7 +144,7 @@ export default function RegistroScreen({
           <Pressable
             onPress={onVoltar}
             accessibilityRole="button"
-            accessibilityLabel="Voltar para o cadastro"
+            accessibilityLabel={origemCadastro ? 'Ir para o login' : 'Voltar para o início'}
             style={styles.backButton}
           >
             <Text style={styles.backText}>← Voltar</Text>
@@ -180,8 +201,8 @@ export default function RegistroScreen({
 
           <View style={styles.footer}>
             <PrimaryButton
-              label={vacinaLida ? 'Concluir e Ir para Início' : 'Pular por agora'}
-              onPress={() => onIrParaDashboard(!vacinaLida)}
+              label={labelBotaoPrincipal}
+              onPress={carregando ? undefined : handleAvancar}
             />
           </View>
         </ScrollView>

@@ -1,33 +1,153 @@
-import { useState } from 'react';
-import { PerfilAtivoProvider } from './src/contexts/PerfilAtivoContext';
+import { useEffect, useState } from 'react';
+import { BackHandler, Platform } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+
+import { auth } from './src/services/firebaseConfig';
+import {
+  AcessibilidadeProvider,
+  useAcessibilidade,
+} from './src/contexts/AcessibilidadeContext';
+import {
+  PerfilAtivoProvider,
+  usePerfilAtivo,
+} from './src/contexts/PerfilAtivoContext';
+import { MenuContaModal } from './src/components/MenuContaModal';
+
 import AuthScreen from './src/screens/AuthScreen';
 import RegistroScreen from './src/screens/RegistroScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
 import PerfilScreen from './src/screens/ProfileScreen';
 import DependentesScreen from './src/screens/DependentesScreen';
-import CalendarioScreen from './src/screens/CalendarScreen';
+import CalendarioScreen, {
+  type AbaCalendario,
+} from './src/screens/CalendarScreen';
 import VacinasScreen from './src/screens/VacinaScreen';
 import HistoricoScreen from './src/screens/HistoricoScreen';
 
-export default function App() {
-  const [telaAtual, setTelaAtual] = useState<
-    'auth' | 'registro' | 'registro-manual' | 'dashboard' | 'perfil' | 'dependentes' | 'calendario' | 'vacinas' | 'historico'
-  >('auth');
+type TelaApp =
+  | 'auth'
+  | 'registro'
+  | 'registro-manual'
+  | 'dashboard'
+  | 'perfil'
+  | 'dependentes'
+  | 'calendario'
+  | 'vacinas'
+  | 'historico';
 
+function AppContent() {
+  const { voltarParaUsuario } = usePerfilAtivo();
+  const { palette } = useAcessibilidade();
+
+  const [telaAtual, setTelaAtual] = useState<TelaApp>('auth');
+  const [autenticado, setAutenticado] = useState(false);
   const [mostrarConvite, setMostrarConvite] = useState(true);
   const [origemRegistro, setOrigemRegistro] = useState<'auth' | 'dashboard'>('auth');
+  const [abaCalendario, setAbaCalendario] = useState<AbaCalendario>('calendario');
+  const [menuContaAberto, setMenuContaAberto] = useState(false);
+
+  // Garante que qualquer encerramento de sessão no Firebase invalide acesso às rotas protegidas
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, user => {
+      if (!user) {
+        setAutenticado(false);
+        setMenuContaAberto(false);
+        setTelaAtual('auth');
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Impede retorno às páginas protegidas pelo botão Voltar do navegador após logout
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const win = globalThis as any;
+    if (!win?.window || !win?.history) return;
+
+    const handlePopState = () => {
+      if (!autenticado || !auth.currentUser) {
+        setTelaAtual('auth');
+        win.history.replaceState({ tela: 'auth' }, '', win.location.pathname);
+        win.history.pushState({ tela: 'auth' }, '', win.location.pathname);
+      }
+    };
+
+    win.window.addEventListener('popstate', handlePopState);
+    return () => win.window.removeEventListener('popstate', handlePopState);
+  }, [autenticado]);
+
+  // Impede retorno indevido no botão físico Voltar do Android após logout
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!autenticado || telaAtual === 'auth') {
+        return true;
+      }
+      if (telaAtual !== 'dashboard') {
+        setTelaAtual('dashboard');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [autenticado, telaAtual]);
+
+  const abrirCalendario = (aba: AbaCalendario = 'calendario') => {
+    setAbaCalendario(aba);
+    setTelaAtual('calendario');
+  };
 
   const handleLoginSucesso = () => {
-    setMostrarConvite(true);
+    voltarParaUsuario();
+    setAutenticado(true);
     setTelaAtual('dashboard');
   };
 
   const handleCadastroSucesso = () => {
+    setAutenticado(false);
     setOrigemRegistro('auth');
     setTelaAtual('registro');
   };
 
+  const handleConcluirEtapaCadastro = async (registrouVacinas: boolean) => {
+    setMostrarConvite(!registrouVacinas);
+    setAutenticado(false);
+    voltarParaUsuario();
+    try {
+      await signOut(auth);
+    } catch (erro) {
+      console.error('Erro ao encerrar sessão temporária de cadastro:', erro);
+    }
+    setTelaAtual('auth');
+  };
+
+  const handleLogout = async () => {
+    setMenuContaAberto(false);
+    setAutenticado(false);
+    voltarParaUsuario();
+    setTelaAtual('auth');
+
+    try {
+      await signOut(auth);
+    } catch (erro) {
+      console.error('Erro ao encerrar sessão:', erro);
+    }
+
+    if (Platform.OS === 'web') {
+      const win = globalThis as any;
+      if (win?.history && win?.location) {
+        win.history.replaceState({ tela: 'auth' }, '', win.location.pathname);
+        win.history.pushState({ tela: 'auth' }, '', win.location.pathname);
+      }
+    }
+  };
+
   const handleIrParaDashboard = (comConvite: boolean) => {
+    if (!autenticado || !auth.currentUser) {
+      setTelaAtual('auth');
+      return;
+    }
     setMostrarConvite(comConvite);
     setTelaAtual('dashboard');
   };
@@ -36,6 +156,7 @@ export default function App() {
     if (telaAtual === 'auth') {
       return (
         <AuthScreen
+          modoInicial="login"
           onLoginSucesso={handleLoginSucesso}
           onCadastroSucesso={handleCadastroSucesso}
         />
@@ -43,11 +164,31 @@ export default function App() {
     }
 
     if (telaAtual === 'registro') {
+      const veioDoCadastro = origemRegistro === 'auth';
       return (
         <RegistroScreen
-          onVoltar={() => setTelaAtual(origemRegistro)}
+          origemCadastro={veioDoCadastro}
+          onVoltar={() => {
+            if (veioDoCadastro) {
+              handleConcluirEtapaCadastro(false);
+            } else {
+              setTelaAtual('dashboard');
+            }
+          }}
+          onConcluirCadastro={handleConcluirEtapaCadastro}
           onIrParaDashboard={handleIrParaDashboard}
           onAbrirRegistroManual={() => setTelaAtual('registro-manual')}
+        />
+      );
+    }
+
+    // Guarda de acesso: nenhuma tela interna abre sem login válido
+    if (!autenticado || !auth.currentUser) {
+      return (
+        <AuthScreen
+          modoInicial="login"
+          onLoginSucesso={handleLoginSucesso}
+          onCadastroSucesso={handleCadastroSucesso}
         />
       );
     }
@@ -60,9 +201,10 @@ export default function App() {
             setOrigemRegistro('dashboard');
             setTelaAtual('registro');
           }}
-          onAbrirPerfil={() => setTelaAtual('perfil')}
+          onAbrirPerfil={() => setMenuContaAberto(true)}
           onAbrirDependentes={() => setTelaAtual('dependentes')}
-          onAbrirCalendario={() => setTelaAtual('calendario')}
+          onAbrirCalendario={() => abrirCalendario('calendario')}
+          onAbrirLembretes={() => abrirCalendario('lembretes')}
           onAbrirVacinas={() => setTelaAtual('vacinas')}
           onAbrirHistorico={() => setTelaAtual('historico')}
         />
@@ -74,7 +216,7 @@ export default function App() {
         <PerfilScreen
           onInicio={() => setTelaAtual('dashboard')}
           onAbrirDependentes={() => setTelaAtual('dependentes')}
-          onAbrirCalendario={() => setTelaAtual('calendario')}
+          onAbrirCalendario={() => abrirCalendario('calendario')}
           onAbrirVacinas={() => setTelaAtual('vacinas')}
           onAbrirHistorico={() => setTelaAtual('historico')}
         />
@@ -85,8 +227,8 @@ export default function App() {
       return (
         <DependentesScreen
           onInicio={() => setTelaAtual('dashboard')}
-          onAbrirPerfil={() => setTelaAtual('perfil')}
-          onAbrirCalendario={() => setTelaAtual('calendario')}
+          onAbrirPerfil={() => setMenuContaAberto(true)}
+          onAbrirCalendario={() => abrirCalendario('calendario')}
           onAbrirVacinas={() => setTelaAtual('vacinas')}
           onAbrirHistorico={() => setTelaAtual('historico')}
         />
@@ -96,8 +238,9 @@ export default function App() {
     if (telaAtual === 'calendario') {
       return (
         <CalendarioScreen
+          abaInicial={abaCalendario}
           onInicio={() => setTelaAtual('dashboard')}
-          onAbrirPerfil={() => setTelaAtual('perfil')}
+          onAbrirPerfil={() => setMenuContaAberto(true)}
           onAbrirDependentes={() => setTelaAtual('dependentes')}
           onAbrirVacinas={() => setTelaAtual('vacinas')}
           onAbrirHistorico={() => setTelaAtual('historico')}
@@ -109,9 +252,9 @@ export default function App() {
       return (
         <VacinasScreen
           onInicio={() => setTelaAtual('dashboard')}
-          onAbrirCalendario={() => setTelaAtual('calendario')}
+          onAbrirCalendario={() => abrirCalendario('calendario')}
           onAbrirDependentes={() => setTelaAtual('dependentes')}
-          onAbrirPerfil={() => setTelaAtual('perfil')}
+          onAbrirPerfil={() => setMenuContaAberto(true)}
           onAbrirHistorico={() => setTelaAtual('historico')}
         />
       );
@@ -121,9 +264,9 @@ export default function App() {
       return (
         <HistoricoScreen
           onInicio={() => setTelaAtual('dashboard')}
-          onAbrirPerfil={() => setTelaAtual('perfil')}
+          onAbrirPerfil={() => setMenuContaAberto(true)}
           onAbrirDependentes={() => setTelaAtual('dependentes')}
-          onAbrirCalendario={() => setTelaAtual('calendario')}
+          onAbrirCalendario={() => abrirCalendario('calendario')}
           onAbrirVacinas={() => setTelaAtual('vacinas')}
         />
       );
@@ -133,8 +276,27 @@ export default function App() {
   }
 
   return (
-    <PerfilAtivoProvider>
+    <>
+      <StatusBar style={palette.isDark ? 'light' : 'dark'} />
       {renderizarTela()}
-    </PerfilAtivoProvider>
+
+      <MenuContaModal
+        visible={menuContaAberto && autenticado}
+        onClose={() => setMenuContaAberto(false)}
+        onMeuPerfil={() => setTelaAtual('perfil')}
+        onGerenciarDependentes={() => setTelaAtual('dependentes')}
+        onSair={handleLogout}
+      />
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <AcessibilidadeProvider>
+      <PerfilAtivoProvider>
+        <AppContent />
+      </PerfilAtivoProvider>
+    </AcessibilidadeProvider>
   );
 }
