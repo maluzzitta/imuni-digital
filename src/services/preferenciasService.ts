@@ -2,24 +2,22 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const STORAGE_KEY = '@imunidigital:preferencias-lembretes:v1';
 
-export type HorarioPadraoLembrete = '08:00' | '09:00' | '14:00' | '19:00';
+export type HorarioPadraoLembrete = '06:00' | '09:00' | '13:00' | '18:00';
 
 export const HORARIOS_PADRAO_LEMBRETE: readonly HorarioPadraoLembrete[] = [
-  '08:00',
+  '06:00',
   '09:00',
-  '14:00',
-  '19:00',
+  '13:00',
+  '18:00',
 ] as const;
 
 export type PreferenciasLembretes = {
   notificacoesAtivas: boolean;
-  googleAgendaPadrao: boolean;
   horarioPadrao: HorarioPadraoLembrete;
 };
 
 export const PREFERENCIAS_LEMBRETES_PADRAO: PreferenciasLembretes = {
   notificacoesAtivas: true,
-  googleAgendaPadrao: true,
   horarioPadrao: '09:00',
 };
 
@@ -44,10 +42,6 @@ export async function carregarPreferenciasLembretes(): Promise<PreferenciasLembr
         typeof parsed.notificacoesAtivas === 'boolean'
           ? parsed.notificacoesAtivas
           : PREFERENCIAS_LEMBRETES_PADRAO.notificacoesAtivas,
-      googleAgendaPadrao:
-        typeof parsed.googleAgendaPadrao === 'boolean'
-          ? parsed.googleAgendaPadrao
-          : PREFERENCIAS_LEMBRETES_PADRAO.googleAgendaPadrao,
       horarioPadrao: validarHorario(parsed.horarioPadrao),
     };
   } catch (erro) {

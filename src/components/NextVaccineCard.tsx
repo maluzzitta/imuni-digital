@@ -24,7 +24,7 @@ export function NextVaccineCard({
     subtitle,
     onPress,
 }: Props) {
-    const { palette, fs } = useAcessibilidade();
+    const { palette, fs, ts } = useAcessibilidade();
     const semPendencia = status === 'em-dia' || status === 'incompleto';
     const corBadge = color || palette.text;
 
@@ -54,7 +54,7 @@ export function NextVaccineCard({
                 pressed && styles.pressed,
             ]}
         >
-            <Text style={[styles.title, { color: palette.text, fontSize: fs(19) }]}>
+            <Text style={[styles.title, ts(19), { color: palette.text }]}>
                 Próxima vacina de
             </Text>
 
@@ -68,7 +68,7 @@ export function NextVaccineCard({
                     },
                 ]}
             >
-                <Text style={[styles.badgeText, { color: corBadge, fontSize: fs(14) }]}>
+                <Text style={[styles.badgeText, ts(14), { color: corBadge }]}>
                     {name}
                 </Text>
             </View>
@@ -76,11 +76,11 @@ export function NextVaccineCard({
             {semPendencia ? (
                 <View style={styles.details}>
                     <View style={styles.emptyInfo}>
-                        <Text style={[styles.vaccineName, { color: palette.ink, fontSize: fs(15) }]}>
+                        <Text style={[styles.vaccineName, ts(15), { color: palette.ink }]}>
                             {vaccine}
                         </Text>
                         {subtitle ? (
-                            <Text style={[styles.subtitleText, { color: palette.text, fontSize: fs(12) }]}>
+                            <Text style={[styles.subtitleText, ts(12, 17), { color: palette.text }]}>
                                 {subtitle}
                             </Text>
                         ) : null}
@@ -102,7 +102,8 @@ export function NextVaccineCard({
                             <Text
                                 style={[
                                     styles.statusHighlight,
-                                    { color: palette.danger, fontSize: fs(19) },
+                                    ts(18),
+                                    { color: palette.statusPrevista },
                                 ]}
                             >
                                 Em atraso
@@ -111,7 +112,8 @@ export function NextVaccineCard({
                             <Text
                                 style={[
                                     styles.statusHighlight,
-                                    { color: palette.text, fontSize: fs(20) },
+                                    ts(20),
+                                    { color: palette.text },
                                 ]}
                             >
                                 Hoje
@@ -121,7 +123,7 @@ export function NextVaccineCard({
                                 <Text style={[styles.number, { color: palette.text, fontSize: fs(46) }]}>
                                     {days}
                                 </Text>
-                                <Text style={[styles.days, { color: palette.text, fontSize: fs(14) }]}>
+                                <Text style={[styles.days, ts(14), { color: palette.text }]}>
                                     {days === 1 ? 'dia' : 'dias'}
                                 </Text>
                             </>
@@ -129,14 +131,14 @@ export function NextVaccineCard({
                     </View>
 
                     <View style={[styles.vaccine, { borderLeftColor: palette.border }]}>
-                        <Text style={[styles.caption, { color: palette.text, fontSize: fs(12) }]}>
+                        <Text style={[styles.caption, ts(12), { color: palette.text }]}>
                             Vacina
                         </Text>
-                        <Text style={[styles.vaccineName, { color: palette.ink, fontSize: fs(15) }]}>
+                        <Text style={[styles.vaccineName, ts(15), { color: palette.ink }]}>
                             {vaccine}
                         </Text>
                         {subtitle ? (
-                            <Text style={[styles.subtitleText, { color: palette.text, fontSize: fs(12) }]}>
+                            <Text style={[styles.subtitleText, ts(12, 17), { color: palette.text }]}>
                                 {subtitle}
                             </Text>
                         ) : null}

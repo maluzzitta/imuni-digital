@@ -44,6 +44,7 @@ function AppContent() {
   const [autenticado, setAutenticado] = useState(false);
   const [mostrarConvite, setMostrarConvite] = useState(true);
   const [origemRegistro, setOrigemRegistro] = useState<'auth' | 'dashboard'>('auth');
+  const [registrouManualNoFluxo, setRegistrouManualNoFluxo] = useState(false);
   const [abaCalendario, setAbaCalendario] = useState<AbaCalendario>('calendario');
   const [menuContaAberto, setMenuContaAberto] = useState(false);
 
@@ -77,10 +78,14 @@ function AppContent() {
     return () => win.window.removeEventListener('popstate', handlePopState);
   }, [autenticado]);
 
-  // Impede retorno indevido no botão físico Voltar do Android após logout
+  // Controla botão físico Voltar do Android
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (telaAtual === 'registro-manual') {
+        setTelaAtual('registro');
+        return true;
+      }
       if (!autenticado || telaAtual === 'auth') {
         return true;
       }
@@ -105,14 +110,17 @@ function AppContent() {
   };
 
   const handleCadastroSucesso = () => {
+    voltarParaUsuario();
     setAutenticado(false);
     setOrigemRegistro('auth');
+    setRegistrouManualNoFluxo(false);
     setTelaAtual('registro');
   };
 
   const handleConcluirEtapaCadastro = async (registrouVacinas: boolean) => {
     setMostrarConvite(!registrouVacinas);
     setAutenticado(false);
+    setRegistrouManualNoFluxo(false);
     voltarParaUsuario();
     try {
       await signOut(auth);
@@ -125,6 +133,7 @@ function AppContent() {
   const handleLogout = async () => {
     setMenuContaAberto(false);
     setAutenticado(false);
+    setRegistrouManualNoFluxo(false);
     voltarParaUsuario();
     setTelaAtual('auth');
 
@@ -149,6 +158,7 @@ function AppContent() {
       return;
     }
     setMostrarConvite(comConvite);
+    setRegistrouManualNoFluxo(false);
     setTelaAtual('dashboard');
   };
 
@@ -168,9 +178,10 @@ function AppContent() {
       return (
         <RegistroScreen
           origemCadastro={veioDoCadastro}
+          registrouManual={registrouManualNoFluxo}
           onVoltar={() => {
             if (veioDoCadastro) {
-              handleConcluirEtapaCadastro(false);
+              handleConcluirEtapaCadastro(registrouManualNoFluxo);
             } else {
               setTelaAtual('dashboard');
             }
@@ -178,6 +189,36 @@ function AppContent() {
           onConcluirCadastro={handleConcluirEtapaCadastro}
           onIrParaDashboard={handleIrParaDashboard}
           onAbrirRegistroManual={() => setTelaAtual('registro-manual')}
+        />
+      );
+    }
+
+    if (telaAtual === 'registro-manual') {
+      if (!auth.currentUser) {
+        return (
+          <AuthScreen
+            modoInicial="login"
+            onLoginSucesso={handleLoginSucesso}
+            onCadastroSucesso={handleCadastroSucesso}
+          />
+        );
+      }
+
+      return (
+        <VacinasScreen
+          modoCadastro
+          onVoltar={() => setTelaAtual('registro')}
+          onSalvar={() => {
+            setRegistrouManualNoFluxo(true);
+            setTelaAtual('registro');
+          }}
+          onInicio={() =>
+            setTelaAtual(origemRegistro === 'auth' ? 'registro' : 'dashboard')
+          }
+          onAbrirCalendario={() => abrirCalendario('calendario')}
+          onAbrirDependentes={() => setTelaAtual('dependentes')}
+          onAbrirPerfil={() => setMenuContaAberto(true)}
+          onAbrirHistorico={() => setTelaAtual('historico')}
         />
       );
     }
@@ -199,6 +240,7 @@ function AppContent() {
           mostrarConviteRegistro={mostrarConvite}
           onRegistrarVacinas={() => {
             setOrigemRegistro('dashboard');
+            setRegistrouManualNoFluxo(false);
             setTelaAtual('registro');
           }}
           onAbrirPerfil={() => setMenuContaAberto(true)}

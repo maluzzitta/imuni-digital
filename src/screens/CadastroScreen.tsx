@@ -23,6 +23,7 @@ type Props = {
 };
 
 const opcoesSexo = ['masculino', 'feminino'] as const;
+const TAMANHO_MINIMO_SENHA = 8;
 
 function validarDataNascimento(texto: string): boolean {
   const partes = texto.split('/');
@@ -30,7 +31,17 @@ function validarDataNascimento(texto: string): boolean {
 
   const [dia, mes, ano] = partes.map(Number);
   const anoAtual = new Date().getFullYear();
-  if (!dia || !mes || !ano || ano < 1900 || ano > anoAtual || mes < 1 || mes > 12 || dia < 1 || dia > 31) {
+  if (
+    !dia ||
+    !mes ||
+    !ano ||
+    ano < 1900 ||
+    ano > anoAtual ||
+    mes < 1 ||
+    mes > 12 ||
+    dia < 1 ||
+    dia > 31
+  ) {
     return false;
   }
 
@@ -48,11 +59,15 @@ export default function CadastroScreen({ onCadastroConcluido }: Props) {
   const [email, setEmail] = useState('');
   const [confirmEmail, setConfirmEmail] = useState('');
   const [senha, setSenha] = useState('');
+  const [confirmSenha, setConfirmSenha] = useState('');
   const [sexo, setSexo] = useState<'masculino' | 'feminino' | ''>('');
   const [gestante, setGestante] = useState(false);
   const [birthDate, setBirthDate] = useState('');
 
   const [carregando, setCarregando] = useState(false);
+
+  const senhaCurta = senha.length > 0 && senha.length < TAMANHO_MINIMO_SENHA;
+  const senhasDivergentes = confirmSenha.length > 0 && senha !== confirmSenha;
 
   function selecionarSexo(valor: 'masculino' | 'feminino') {
     setSexo(valor);
@@ -74,8 +89,19 @@ export default function CadastroScreen({ onCadastroConcluido }: Props) {
     const emailLimpo = email.trim().toLowerCase();
     const confirmEmailLimpo = confirmEmail.trim().toLowerCase();
 
-    if (!nomeLimpo || !emailLimpo || !confirmEmailLimpo || !senha || !birthDate || !sexo) {
-      Alert.alert('Atenção', 'Por favor, preencha todos os campos, incluindo o sexo.');
+    if (
+      !nomeLimpo ||
+      !emailLimpo ||
+      !confirmEmailLimpo ||
+      !senha ||
+      !confirmSenha ||
+      !birthDate ||
+      !sexo
+    ) {
+      Alert.alert(
+        'Atenção',
+        'Por favor, preencha todos os campos, incluindo a confirmação de senha e o sexo.',
+      );
       return;
     }
 
@@ -84,8 +110,19 @@ export default function CadastroScreen({ onCadastroConcluido }: Props) {
       return;
     }
 
-    if (senha.length < 6) {
-      Alert.alert('Atenção', 'A senha deve ter pelo menos 6 caracteres.');
+    if (senha.length < TAMANHO_MINIMO_SENHA) {
+      Alert.alert(
+        'Senha inválida',
+        `A senha deve possuir no mínimo ${TAMANHO_MINIMO_SENHA} caracteres.`,
+      );
+      return;
+    }
+
+    if (senha !== confirmSenha) {
+      Alert.alert(
+        'Senhas não coincidem',
+        'A confirmação de senha deve ser exatamente igual à senha informada.',
+      );
       return;
     }
 
@@ -97,7 +134,7 @@ export default function CadastroScreen({ onCadastroConcluido }: Props) {
     setCarregando(true);
 
     try {
-      // 1. Cria a conta no Firebase Authentication
+      // 1. Cria a conta no Firebase Authentication (somente após todas as validações)
       const credenciais = await createUserWithEmailAndPassword(auth, emailLimpo, senha);
       const user = credenciais.user;
 
@@ -116,6 +153,7 @@ export default function CadastroScreen({ onCadastroConcluido }: Props) {
       setEmail('');
       setConfirmEmail('');
       setSenha('');
+      setConfirmSenha('');
       setSexo('');
       setGestante(false);
       setBirthDate('');
@@ -132,6 +170,11 @@ export default function CadastroScreen({ onCadastroConcluido }: Props) {
         Alert.alert('Erro', 'Este email já possui uma conta.');
       } else if (error.code === 'auth/invalid-email') {
         Alert.alert('Erro', 'Informe um endereço de email válido.');
+      } else if (error.code === 'auth/weak-password') {
+        Alert.alert(
+          'Senha inválida',
+          `A senha deve possuir no mínimo ${TAMANHO_MINIMO_SENHA} caracteres.`,
+        );
       } else {
         Alert.alert('Erro', 'Falha ao criar conta. Verifique sua conexão.');
       }
@@ -175,6 +218,7 @@ export default function CadastroScreen({ onCadastroConcluido }: Props) {
 
       <AuthField
         label="SENHA"
+        placeholder="Mínimo de 8 caracteres"
         secureTextEntry
         autoCapitalize="none"
         autoCorrect={false}
@@ -183,6 +227,28 @@ export default function CadastroScreen({ onCadastroConcluido }: Props) {
         onChangeText={setSenha}
         editable={!carregando}
       />
+      {senhaCurta && (
+        <Text style={styles.validationError}>
+          A senha deve ter no mínimo {TAMANHO_MINIMO_SENHA} caracteres.
+        </Text>
+      )}
+
+      <AuthField
+        label="CONFIRMAÇÃO DE SENHA"
+        placeholder="Digite a senha novamente"
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="off"
+        value={confirmSenha}
+        onChangeText={setConfirmSenha}
+        editable={!carregando}
+      />
+      {senhasDivergentes && (
+        <Text style={styles.validationError}>
+          As senhas digitadas não coincidem.
+        </Text>
+      )}
 
       <Text style={styles.fieldLabel}>SEXO</Text>
       <View style={styles.sexoRow}>
@@ -247,6 +313,13 @@ export default function CadastroScreen({ onCadastroConcluido }: Props) {
 }
 
 const styles = StyleSheet.create({
+  validationError: {
+    color: '#8C3535',
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: -10,
+    marginBottom: 14,
+  },
   fieldLabel: {
     color: colors.text,
     fontSize: 13,

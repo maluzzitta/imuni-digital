@@ -1,4 +1,4 @@
-import { Linking, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import {
     addDoc,
@@ -41,8 +41,6 @@ export type LembreteVacina = {
     dose: string;
     dataHora: Date;
     notificationId?: string | null;
-    calendarEventId?: string | null;
-    salvoNoGoogleAgenda: boolean;
 };
 
 // Isolado em try/catch próprio: se o módulo nativo falhar no Android/Expo Go,
@@ -104,34 +102,6 @@ export async function contarNotificacoesAgendadas(): Promise<number> {
         return agendadas.length;
     } catch {
         return 0;
-    }
-}
-
-function formatarDataGoogleCalendar(data: Date): string {
-    return data.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-}
-
-async function abrirEventoNoGoogleAgenda(
-    titulo: string,
-    notas: string,
-    dataInicio: Date,
-): Promise<boolean> {
-    try {
-        const dataFim = new Date(dataInicio.getTime() + 30 * 60 * 1000);
-        const inicio = formatarDataGoogleCalendar(dataInicio);
-        const fim = formatarDataGoogleCalendar(dataFim);
-
-        const url =
-            `https://calendar.google.com/calendar/render?action=TEMPLATE` +
-            `&text=${encodeURIComponent(titulo)}` +
-            `&details=${encodeURIComponent(notas)}` +
-            `&dates=${inicio}/${fim}`;
-
-        await Linking.openURL(url);
-        return true;
-    } catch (erro) {
-        console.error('Erro ao abrir Google Agenda:', erro);
-        return false;
     }
 }
 
@@ -277,13 +247,11 @@ export async function criarLembreteVacina(params: {
     vacina: string;
     dose: string;
     dataHora: Date;
-    salvarNoGoogleAgenda: boolean;
 }): Promise<{
     lembrete: LembreteVacina;
     notificacaoAgendada: boolean;
     notificacoesDesativadas: boolean;
     erroNotificacao: string | null;
-    googleAgendaSalvo: boolean;
 }> {
     const titulo = `Vacina: ${params.vacina}`;
     const corpo = `${params.pessoa} — ${params.dose || 'Dose recomendada'}. Confira a carteirinha no ImuniDigital.`;
@@ -298,11 +266,6 @@ export async function criarLembreteVacina(params: {
         erroNotificacao = resNotif.erro;
     }
 
-    let googleAgendaSalvo = false;
-    if (params.salvarNoGoogleAgenda) {
-        googleAgendaSalvo = await abrirEventoNoGoogleAgenda(titulo, corpo, params.dataHora);
-    }
-
     const docRef = await addDoc(collection(db, 'usuarios', params.userId, 'lembretes'), {
         pacienteId: params.pacienteId,
         pessoa: params.pessoa,
@@ -311,8 +274,6 @@ export async function criarLembreteVacina(params: {
         dose: params.dose,
         dataHora: params.dataHora,
         notificationId: notificationId || null,
-        calendarEventId: null,
-        salvoNoGoogleAgenda: googleAgendaSalvo,
         criadoEm: new Date(),
     });
 
@@ -326,13 +287,10 @@ export async function criarLembreteVacina(params: {
             dose: params.dose,
             dataHora: params.dataHora,
             notificationId,
-            calendarEventId: null,
-            salvoNoGoogleAgenda: googleAgendaSalvo,
         },
         notificacaoAgendada: Boolean(notificationId),
         notificacoesDesativadas: !preferencias.notificacoesAtivas,
         erroNotificacao,
-        googleAgendaSalvo,
     };
 }
 
@@ -359,8 +317,6 @@ export async function listarLembretesUsuario(userId: string): Promise<LembreteVa
             dose: d.dose || '',
             dataHora: isNaN(dataHora.getTime()) ? new Date() : dataHora,
             notificationId: d.notificationId || null,
-            calendarEventId: d.calendarEventId || null,
-            salvoNoGoogleAgenda: Boolean(d.salvoNoGoogleAgenda),
         };
     });
 }

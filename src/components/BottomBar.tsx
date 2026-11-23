@@ -26,7 +26,7 @@ const items = [
 
 export function BottomBar({ activeTab, onNavigate }: Props) {
     const [hoveredTab, setHoveredTab] = useState<BottomTab | null>(null);
-    const { palette, fs } = useAcessibilidade();
+    const { palette, ts } = useAcessibilidade();
 
     return (
         <View style={styles.background}>
@@ -36,7 +36,7 @@ export function BottomBar({ activeTab, onNavigate }: Props) {
                     {
                         backgroundColor: palette.white,
                         borderColor: palette.border,
-                        borderWidth: palette.isHighContrast ? 2 : palette.isDark ? 1 : 0,
+                        borderWidth: palette.isHighContrast ? 2 : palette.isDark || palette.isDyslexia ? 1 : 0,
                     },
                 ]}
             >
@@ -79,12 +79,13 @@ export function BottomBar({ activeTab, onNavigate }: Props) {
                                     <Text
                                         style={[
                                             styles.label,
+                                            ts(10),
                                             {
                                                 color: highlighted ? palette.text : palette.muted,
-                                                fontSize: fs(10),
                                                 fontWeight: highlighted ? '700' : '400',
                                             },
                                         ]}
+                                        numberOfLines={1}
                                     >
                                         {item.label}
                                     </Text>

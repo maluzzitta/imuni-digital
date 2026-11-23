@@ -18,7 +18,7 @@ export function DependentCard({
     color,
     status = 'proxima',
 }: Props) {
-    const { palette, fs } = useAcessibilidade();
+    const { palette, fs, ts } = useAcessibilidade();
     const semPendencia = status === 'em-dia' || status === 'incompleto';
 
     return (
@@ -33,32 +33,32 @@ export function DependentCard({
             ]}
         >
             <View style={styles.content}>
-                <Text style={[styles.name, { color: palette.text, fontSize: fs(18) }]}>
+                <Text style={[styles.name, ts(18), { color: palette.text }]}>
                     {name}
                 </Text>
 
-                <Text style={[styles.caption, { color: palette.muted, fontSize: fs(14) }]}>
+                <Text style={[styles.caption, ts(14), { color: palette.muted }]}>
                     {semPendencia ? 'Situação vacinal' : 'Próxima vacina'}
                 </Text>
-                <Text style={[styles.vaccine, { color: palette.ink, fontSize: fs(19) }]}>
+                <Text style={[styles.vaccine, ts(19), { color: palette.ink }]}>
                     {vaccine}
                 </Text>
 
                 <View style={styles.countdown}>
                     {status === 'atrasada' ? (
-                        <Text style={[styles.statusText, { color: palette.danger, fontSize: fs(17) }]}>
+                        <Text style={[styles.statusText, ts(17), { color: palette.statusPrevista }]}>
                             Em atraso
                         </Text>
                     ) : status === 'em-dia' ? (
-                        <Text style={[styles.statusText, { color: palette.primarySolid, fontSize: fs(17) }]}>
+                        <Text style={[styles.statusText, ts(17), { color: palette.statusTomada }]}>
                             Em dia
                         </Text>
                     ) : status === 'incompleto' ? (
-                        <Text style={[styles.statusMuted, { color: palette.muted, fontSize: fs(14) }]}>
+                        <Text style={[styles.statusMuted, ts(14), { color: palette.muted }]}>
                             Atualize o perfil
                         </Text>
                     ) : status === 'pendente' || days <= 0 ? (
-                        <Text style={[styles.statusText, { color: palette.text, fontSize: fs(17) }]}>
+                        <Text style={[styles.statusText, ts(17), { color: palette.text }]}>
                             Hoje
                         </Text>
                     ) : (
@@ -66,7 +66,7 @@ export function DependentCard({
                             <Text style={[styles.number, { color: palette.ink, fontSize: fs(26) }]}>
                                 {days}
                             </Text>
-                            <Text style={[styles.days, { color: palette.muted, fontSize: fs(13) }]}>
+                            <Text style={[styles.days, ts(13), { color: palette.muted }]}>
                                 {days === 1 ? 'dia' : 'dias'}
                             </Text>
                         </>

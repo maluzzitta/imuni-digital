@@ -141,6 +141,7 @@ export function useCalculoVacinal() {
                             id: docSnap.id,
                             nome: data.nome || data.vacina || '',
                             dataAplicacao: normalizarDataFirestore(data.dataAplicacao || data.data),
+                            criadoEm: normalizarDataFirestore(data.criadoEm),
                             dose: data.dose || '',
                             vacinaOficialSus:
                                 typeof data.vacinaOficialSus === 'boolean'

@@ -14,6 +14,7 @@ import { AuthTabs, type AuthMode } from '../components/AuthTabs';
 import { colors } from '../theme/colors';
 import LoginScreen from './LoginScreen';
 import CadastroScreen from './CadastroScreen';
+import RecuperarSenhaScreen from './RecuperarSenhaScreen';
 
 type Props = {
   modoInicial?: AuthMode;
@@ -27,10 +28,13 @@ export default function AuthScreen({
   onCadastroSucesso,
 }: Props) {
   const [mode, setMode] = useState<AuthMode>(modoInicial);
+  const [recuperandoSenha, setRecuperandoSenha] = useState(false);
+  const [emailRecuperacao, setEmailRecuperacao] = useState('');
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
     setMode(modoInicial);
+    setRecuperandoSenha(false);
   }, [modoInicial]);
 
   function changeMode(next: AuthMode) {
@@ -38,6 +42,20 @@ export default function AuthScreen({
 
     Keyboard.dismiss();
     setMode(next);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }
+
+  function abrirRecuperacaoSenha(emailAtual: string) {
+    Keyboard.dismiss();
+    setEmailRecuperacao(emailAtual);
+    setRecuperandoSenha(true);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }
+
+  function voltarParaLogin() {
+    Keyboard.dismiss();
+    setRecuperandoSenha(false);
+    setMode('login');
     scroll.current?.scrollTo({ y: 0, animated: false });
   }
 
@@ -65,17 +83,31 @@ export default function AuthScreen({
               />
             </View>
 
-            <AuthTabs value={mode} onChange={changeMode} />
-
-            <View style={styles.forms}>
-              <View style={mode !== 'login' && styles.hidden}>
-                <LoginScreen onEntrar={onLoginSucesso} />
+            {recuperandoSenha ? (
+              <View style={styles.recoveryWrapper}>
+                <RecuperarSenhaScreen
+                  emailInicial={emailRecuperacao}
+                  onVoltarLogin={voltarParaLogin}
+                />
               </View>
+            ) : (
+              <>
+                <AuthTabs value={mode} onChange={changeMode} />
 
-              <View style={mode !== 'cadastro' && styles.hidden}>
-                <CadastroScreen onCadastroConcluido={onCadastroSucesso} />
-              </View>
-            </View>
+                <View style={styles.forms}>
+                  <View style={mode !== 'login' && styles.hidden}>
+                    <LoginScreen
+                      onEntrar={onLoginSucesso}
+                      onEsqueciSenha={abrirRecuperacaoSenha}
+                    />
+                  </View>
+
+                  <View style={mode !== 'cadastro' && styles.hidden}>
+                    <CadastroScreen onCadastroConcluido={onCadastroSucesso} />
+                  </View>
+                </View>
+              </>
+            )}
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -95,9 +127,17 @@ const styles = StyleSheet.create({
       'radial-gradient(ellipse at 100% 0%, #eeffe8 0%, #eeffe800 65%)',
     ].join(', '),
   },
-  content: { flexGrow: 1, width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 24, paddingBottom: 32 },
+  content: {
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    paddingHorizontal: 24,
+    paddingBottom: 32,
+  },
   logoSpace: { height: 206, alignItems: 'center', justifyContent: 'center' },
   logo: { width: 180, height: 120 },
   forms: { marginTop: 34 },
+  recoveryWrapper: { marginTop: 8 },
   hidden: { display: 'none' },
 });
