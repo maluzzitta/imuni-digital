@@ -1,6 +1,9 @@
 // ferramentas do firebase
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { Platform } from 'react-native';
+// @ts-ignore
+import { getAuth, initializeAuth, getReactNativePersistence } from 'firebase/auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getFirestore } from 'firebase/firestore';
 
 // chaves
@@ -14,7 +17,15 @@ const firebaseConfig = {
   measurementId: "G-LPQTY78FQG"
 };
 
+// Inicializa o app uma ÚNICA vez
+const app = initializeApp(firebaseConfig);
+
 // autenticação e o banco de dados
-export const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app); // login
+export const auth =
+  Platform.OS === 'web'
+    ? getAuth(app)
+    : initializeAuth(app, {
+        persistence: getReactNativePersistence(AsyncStorage),
+      }); // login
+
 export const db = getFirestore(app); // banco - calendário de vacinas

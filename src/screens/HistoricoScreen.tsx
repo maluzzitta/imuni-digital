@@ -1,286 +1,503 @@
-import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ArrowLeft, Download, Filter, Search } from 'lucide-react-native';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
+import { useEffect, useState } from 'react';
+import {
+    ActivityIndicator,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
+} from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { ChevronDown, ChevronUp, Menu, Search, UserRound, X } from 'lucide-react-native';
 
-import { colors } from '../theme/colors';
+import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
+import { auth, db } from '../services/firebaseConfig';
+import { usePerfilAtivo } from '../contexts/PerfilAtivoContext';
+import { useAcessibilidade } from '../contexts/AcessibilidadeContext';
 
-
-export type VacinaHistorico = {
-    id: string;
-    nome: string;
-    dose: string;
-    local: string;
-    dataAplicacao: string;
-};
+import { BottomBar } from '../components/BottomBar';
 
 type Props = {
-    onVoltar: () => void;
-    vacinas?: VacinaHistorico[];
+    onInicio: () => void;
+    onAbrirPerfil: () => void;
+    onAbrirDependentes: () => void;
+    onAbrirCalendario: () => void;
+    onAbrirVacinas: () => void;
 };
 
-const vacinasExemplo: VacinaHistorico[] = [
-    {
-        id: 'covid-2026',
-        nome: 'COVID-19 (Bivalente)',
-        dose: 'Dose de Reforço',
-        local: 'UBS Central',
-        dataAplicacao: '15-08-2025',
-    },
-    {
-        id: 'hepatite-2025',
-        nome: 'Hepatite B',
-        dose: '3ª Dose',
-        local: 'Posto do Bairro',
-        dataAplicacao: '12-07-2025',
-    },
-    {
-        id: 'triplice-2025',
-        nome: 'Tríplice Viral (SCR)',
-        dose: 'Dose Única',
-        local: 'Clínica Imune',
-        dataAplicacao: '12-06-2024',
-    },
-    {
-        id: 'tetano-2024',
-        nome: 'Tétano e Difteria (dT)',
-        dose: 'Reforço Decenal',
-        local: 'UBS Central',
-        dataAplicacao: '19-05-2024',
-    },
-];
+type VacinaHistorico = {
+    id: string;
+    nome: string;
+    dataAplicacao: string;
+    dose: string;
+    lote: string;
+    local: string;
+    proximaDose: string;
+};
 
-function formatarData(data: string) {
-    const [dia, mes, ano] = data.split('/').map(Number);
-    const dataLocal = new Date(dia, mes - 1, ano);
-
-    return dataLocal.toLocaleDateString('pt-BR', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-    });
-}
-
-function escaparHtml(texto: string) {
-    return texto
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-}
-
-// Monta uma tabela simples com todo o histórico recebido pela tela.
-function montarHtmlDoPdf(vacinas: VacinaHistorico[]) {
-    const linhas = vacinas
-        .map(vacina => `
-            <tr>
-                <td>${escaparHtml(vacina.nome)}</td>
-                <td>${escaparHtml(vacina.dose)}</td>
-                <td>${escaparHtml(vacina.local)}</td>
-                <td>${formatarData(vacina.dataAplicacao)}</td>
-            </tr>
-        `)
-        .join('');
-
-    return `
-        <!DOCTYPE html>
-        <html lang="pt-BR">
-            <head>
-                <meta charset="utf-8" />
-                <style>
-                    body { font-family: Arial, sans-serif; padding: 24px; color: #1E293B; }
-                    h1 { color: #1E5F46; }
-                    p { color: #64748B; }
-                    table { width: 100%; border-collapse: collapse; margin-top: 24px; }
-                    th, td { padding: 12px 8px; border-bottom: 1px solid #BBCFC5; text-align: left; }
-                    th { color: #1E5F46; }
-                </style>
-            </head>
-            <body>
-                <h1>Carteira de vacinação</h1>
-                <p>Histórico de vacinas aplicadas</p>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Vacina</th>
-                            <th>Dose</th>
-                            <th>Local</th>
-                            <th>Data</th>
-                        </tr>
-                    </thead>
-                    <tbody>${linhas}</tbody>
-                </table>
-            </body>
-        </html>
-    `;
+function formatarData(valor: any): string {
+    if (!valor) return 'Não informada';
+    if (typeof valor.toDate === 'function') {
+        return valor.toDate().toLocaleDateString('pt-BR');
+    }
+    if (valor instanceof Date) {
+        return valor.toLocaleDateString('pt-BR');
+    }
+    if (typeof valor === 'string') {
+        return valor;
+    }
+    return 'Não informada';
 }
 
 export default function HistoricoScreen({
-    onVoltar,
-    vacinas = vacinasExemplo,
+    onInicio,
+    onAbrirPerfil,
+    onAbrirDependentes,
+    onAbrirCalendario,
+    onAbrirVacinas,
 }: Props) {
+    const { perfilAtivo } = usePerfilAtivo();
+    const { palette, fs, abrirAcessibilidade } = useAcessibilidade();
+
+    const [nomePerfil, setNomePerfil] = useState('usuário');
+    const [vacinas, setVacinas] = useState<VacinaHistorico[]>([]);
     const [busca, setBusca] = useState('');
+    const [carregando, setCarregando] = useState(true);
+    const [expandidoId, setExpandidoId] = useState<string | null>(null);
 
-    // Pesquisa por vacina, dose, local ou data.
-    const vacinasFiltradas = vacinas.filter(vacina => {
-        const termo = busca.trim().toLocaleLowerCase('pt-BR');
+    const corPerfilAtivo =
+        perfilAtivo?.tipo === 'dependente' && perfilAtivo.cor
+            ? perfilAtivo.cor
+            : palette.primarySolid;
 
-        return [
-            vacina.nome,
-            vacina.dose,
-            vacina.local,
-            formatarData(vacina.dataAplicacao),
-        ].some(valor => valor.toLocaleLowerCase('pt-BR').includes(termo));
-    });
-
-    // Gera o PDF do histórico completo, mesmo se a pesquisa estiver filtrada.
-    async function baixarPdf() {
-        if (vacinas.length === 0) {
-            Alert.alert(
-                'Histórico vazio',
-                'Não há vacinas para incluir na carteira em PDF.',
-            );
-            return;
-        }
-
-        try {
-            const arquivo = await Print.printToFileAsync({
-                html: montarHtmlDoPdf(vacinas),
-            });
-
-            const compartilhamentoDisponivel =
-                await Sharing.isAvailableAsync();
-
-            if (!compartilhamentoDisponivel) {
-                Alert.alert(
-                    'Compartilhamento indisponível',
-                    'Não foi possível abrir as opções para salvar o PDF.',
-                );
+    useEffect(() => {
+        async function carregarHistorico() {
+            const user = auth.currentUser;
+            if (!user) {
+                setCarregando(false);
                 return;
             }
 
-            await Sharing.shareAsync(arquivo.uri, {
-                mimeType: 'application/pdf',
-                dialogTitle: 'Carteira de vacinação',
-            });
-        } catch {
-            Alert.alert(
-                'Não foi possível gerar o PDF',
-                'Tente novamente em alguns instantes.',
-            );
+            setCarregando(true);
+            try {
+                if (perfilAtivo?.tipo === 'dependente') {
+                    setNomePerfil(perfilAtivo.nome.split(' ')[0]);
+                } else {
+                    const userSnap = await getDoc(doc(db, 'usuarios', user.uid));
+                    if (userSnap.exists()) {
+                        const dados = userSnap.data();
+                        if (dados.nome) {
+                            setNomePerfil(dados.nome.split(' ')[0]);
+                        }
+                    }
+                }
+
+                const snap = await getDocs(collection(db, 'usuarios', user.uid, 'vacinas'));
+                const todas = snap.docs.map(d => ({
+                    id: d.id,
+                    ...d.data(),
+                })) as any[];
+
+                const filtradas = todas.filter(v =>
+                    perfilAtivo?.tipo === 'dependente'
+                        ? v.pacienteId === perfilAtivo.id
+                        : !v.pacienteId || v.pacienteId === user.uid,
+                );
+
+                const formatadas: VacinaHistorico[] = filtradas.map(v => ({
+                    id: v.id,
+                    nome: v.nome || v.vacina || 'Vacina sem nome',
+                    dataAplicacao: formatarData(v.dataAplicacao || v.data),
+                    dose: v.dose || 'Não informada',
+                    lote: v.lote || 'Não informado',
+                    local: v.local || v.unidade || 'Não informado',
+                    proximaDose: v.proximaDose ? formatarData(v.proximaDose) : 'Não agendada',
+                }));
+
+                setVacinas(formatadas);
+            } catch (error) {
+                console.error('Erro ao carregar histórico vacinal:', error);
+            } finally {
+                setCarregando(false);
+            }
         }
+
+        carregarHistorico();
+    }, [perfilAtivo]);
+
+    function alternarCard(id: string) {
+        setExpandidoId(atual => (atual === id ? null : id));
     }
+
+    const termo = busca.trim().toLowerCase();
+    const vacinasFiltradas = termo
+        ? vacinas.filter(
+              v =>
+                  v.nome.toLowerCase().includes(termo) ||
+                  v.dose.toLowerCase().includes(termo) ||
+                  v.lote.toLowerCase().includes(termo) ||
+                  v.local.toLowerCase().includes(termo) ||
+                  v.dataAplicacao.toLowerCase().includes(termo),
+          )
+        : vacinas;
 
     return (
         <SafeAreaProvider>
-            <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
-                <View pointerEvents="none" style={styles.background} />
+            <SafeAreaView
+                style={[styles.container, { backgroundColor: palette.pageBg }]}
+                edges={['top', 'left', 'right']}
+            >
+                <View
+                    pointerEvents="none"
+                    style={[
+                        styles.background,
+                        {
+                            backgroundColor: palette.pageBg,
+                            backgroundImage: palette.pageGradient,
+                        },
+                    ]}
+                />
 
                 <ScrollView
                     contentContainerStyle={styles.content}
-                    keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
                 >
                     <View style={styles.header}>
                         <Pressable
-                            onPress={onVoltar}
                             accessibilityRole="button"
-                            accessibilityLabel="Voltar para vacinas"
-                            style={styles.headerButton}
+                            accessibilityLabel="Abrir configurações de acessibilidade"
+                            onPress={abrirAcessibilidade}
+                            style={[
+                                styles.headerCircle,
+                                {
+                                    backgroundColor: palette.white,
+                                    borderColor: palette.border,
+                                    borderWidth: palette.isHighContrast ? 2 : 0,
+                                },
+                            ]}
                         >
-                            <ArrowLeft size={20} color={colors.ink} />
+                            <Menu size={20} color={palette.ink} />
                         </Pressable>
 
-                        <Text style={styles.title}>Histórico</Text>
+                        <Text style={[styles.title, { color: palette.ink, fontSize: fs(18) }]}>
+                            Histórico Vacinal
+                        </Text>
 
-                        <View style={styles.headerSpacer} />
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Abrir opções da conta"
+                            onPress={onAbrirPerfil}
+                            style={[
+                                styles.headerCircle,
+                                {
+                                    backgroundColor: palette.white,
+                                    borderColor: palette.border,
+                                    borderWidth: palette.isHighContrast ? 2 : 0,
+                                },
+                            ]}
+                        >
+                            <UserRound size={20} color={palette.ink} />
+                        </Pressable>
                     </View>
 
-                    <View style={styles.searchBar}>
-                        <Search size={20} color={colors.muted} />
-
-                        <TextInput
-                            value={busca}
-                            onChangeText={setBusca}
-                            placeholder="Buscar vacinas..."
-                            placeholderTextColor={colors.muted}
-                            accessibilityLabel="Buscar vacinas"
-                            style={styles.searchInput}
-                        />
-
-                        {/* Ícone visual do filtro, como no protótipo. */}
-                        <Filter size={20} color={colors.primary} />
-                    </View>
-
-                    <Text style={styles.sectionTitle}>
-                        VACINAS APLICADAS
-                    </Text>
-
-                    {vacinasFiltradas.length === 0 ? (
-                        <View style={styles.emptyCard}>
-                            <Text style={styles.emptyTitle}>
-                                Nenhuma vacina encontrada
-                            </Text>
-                            <Text style={styles.emptyDescription}>
-                                Tente pesquisar por outro nome, dose ou local.
-                            </Text>
-                        </View>
-                    ) : (
-                        vacinasFiltradas.map(vacina => (
-                            <View key={vacina.id} style={styles.vaccineCard}>
-                                <View style={styles.cardHeader}>
-                                    <Text style={styles.vaccineName}>
-                                        {vacina.nome}
-                                    </Text>
-
-                                    <View style={styles.statusBadge}>
-                                        <Text style={styles.statusText}>
-                                            APLICADA
-                                        </Text>
-                                    </View>
-                                </View>
-
-                                <View style={styles.detailsRow}>
-                                    <View style={styles.detailColumn}>
-                                        <Text style={styles.detailLabel}>
-                                            {vacina.dose}
-                                        </Text>
-                                        <Text style={styles.detailValue}>
-                                            {vacina.local}
-                                        </Text>
-                                    </View>
-
-                                    <View style={[styles.detailColumn, styles.dateColumn]}>
-                                        <Text style={styles.detailLabel}>
-                                            Data de aplicação
-                                        </Text>
-                                        <Text style={styles.detailValue}>
-                                            {formatarData(vacina.dataAplicacao)}
-                                        </Text>
-                                    </View>
-                                </View>
-                            </View>
-                        ))
-                    )}
-
-                    <Pressable
-                        onPress={baixarPdf}
-                        accessibilityRole="button"
-                        accessibilityLabel="Baixar PDF da carteira"
-                        style={({ pressed }) => [
-                            styles.downloadButton,
-                            pressed && styles.pressed,
+                    <Text
+                        style={[
+                            styles.sectionTitle,
+                            { color: palette.muted, fontSize: fs(12) },
                         ]}
                     >
-                        <Download size={20} color={colors.white} />
-                        <Text style={styles.downloadText}>
-                            Baixar PDF da Carteira
+                        VACINAS REGISTRADAS DE{' '}
+                        <Text style={{ color: corPerfilAtivo }}>
+                            {nomePerfil.toUpperCase()}
                         </Text>
-                    </Pressable>
+                    </Text>
+
+                    {/* Barra de filtro */}
+                    <View
+                        style={[
+                            styles.searchContainer,
+                            {
+                                backgroundColor: palette.cardBg,
+                                borderColor: palette.isHighContrast
+                                    ? palette.border
+                                    : palette.inactive,
+                                borderWidth: palette.borderWidth,
+                            },
+                        ]}
+                    >
+                        <Search size={18} color={palette.muted} />
+                        <TextInput
+                            style={[
+                                styles.searchInput,
+                                { color: palette.ink, fontSize: fs(14) },
+                            ]}
+                            placeholder="Buscar vacina, dose, lote ou data..."
+                            placeholderTextColor={palette.muted}
+                            value={busca}
+                            onChangeText={setBusca}
+                            returnKeyType="search"
+                        />
+                        {busca.length > 0 && (
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel="Limpar busca"
+                                onPress={() => setBusca('')}
+                                hitSlop={8}
+                            >
+                                <X size={18} color={palette.muted} />
+                            </Pressable>
+                        )}
+                    </View>
+
+                    {carregando ? (
+                        <ActivityIndicator
+                            size="large"
+                            color={palette.primarySolid}
+                            style={{ marginVertical: 32 }}
+                        />
+                    ) : vacinas.length === 0 ? (
+                        <View
+                            style={[
+                                styles.infoCard,
+                                {
+                                    backgroundColor: palette.cardBg,
+                                    borderColor: palette.isHighContrast
+                                        ? palette.border
+                                        : palette.inactive,
+                                    borderWidth: palette.borderWidth,
+                                },
+                            ]}
+                        >
+                            <View style={styles.emptyRow}>
+                                <Text
+                                    style={[
+                                        styles.emptyText,
+                                        { color: palette.muted, fontSize: fs(14) },
+                                    ]}
+                                >
+                                    Nenhuma vacina registrada ainda.
+                                </Text>
+                            </View>
+                        </View>
+                    ) : vacinasFiltradas.length === 0 ? (
+                        <View
+                            style={[
+                                styles.infoCard,
+                                {
+                                    backgroundColor: palette.cardBg,
+                                    borderColor: palette.isHighContrast
+                                        ? palette.border
+                                        : palette.inactive,
+                                    borderWidth: palette.borderWidth,
+                                },
+                            ]}
+                        >
+                            <View style={styles.emptyRow}>
+                                <Text
+                                    style={[
+                                        styles.emptyText,
+                                        { color: palette.muted, fontSize: fs(14) },
+                                    ]}
+                                >
+                                    Nenhuma vacina encontrada para "{busca}".
+                                </Text>
+                            </View>
+                        </View>
+                    ) : (
+                        <View style={styles.list}>
+                            {vacinasFiltradas.map(vacina => {
+                                const aberto = expandidoId === vacina.id;
+
+                                return (
+                                    <View
+                                        key={vacina.id}
+                                        style={[
+                                            styles.infoCard,
+                                            {
+                                                backgroundColor: palette.cardBg,
+                                                borderColor: palette.isHighContrast
+                                                    ? palette.border
+                                                    : palette.inactive,
+                                                borderWidth: palette.borderWidth,
+                                            },
+                                        ]}
+                                    >
+                                        <Pressable
+                                            accessibilityRole="button"
+                                            accessibilityState={{ expanded: aberto }}
+                                            onPress={() => alternarCard(vacina.id)}
+                                            style={styles.cardHeader}
+                                        >
+                                            <View style={styles.cardHeaderText}>
+                                                <Text
+                                                    style={[
+                                                        styles.vaccineName,
+                                                        { color: palette.ink, fontSize: fs(15) },
+                                                    ]}
+                                                >
+                                                    {vacina.nome}
+                                                </Text>
+                                                <Text
+                                                    style={[
+                                                        styles.vaccineDate,
+                                                        { color: palette.muted, fontSize: fs(13) },
+                                                    ]}
+                                                >
+                                                    Aplicada em {vacina.dataAplicacao}
+                                                </Text>
+                                            </View>
+
+                                            {aberto ? (
+                                                <ChevronUp size={20} color={palette.muted} />
+                                            ) : (
+                                                <ChevronDown size={20} color={palette.muted} />
+                                            )}
+                                        </Pressable>
+
+                                        {aberto && (
+                                            <View>
+                                                <View
+                                                    style={[
+                                                        styles.row,
+                                                        { borderTopColor: palette.divider },
+                                                    ]}
+                                                >
+                                                    <Text
+                                                        style={[
+                                                            styles.rowLabel,
+                                                            { color: palette.muted, fontSize: fs(12) },
+                                                        ]}
+                                                    >
+                                                        DATA DE APLICAÇÃO
+                                                    </Text>
+                                                    <Text
+                                                        style={[
+                                                            styles.rowValue,
+                                                            { color: palette.ink, fontSize: fs(14) },
+                                                        ]}
+                                                    >
+                                                        {vacina.dataAplicacao}
+                                                    </Text>
+                                                </View>
+
+                                                <View
+                                                    style={[
+                                                        styles.row,
+                                                        { borderTopColor: palette.divider },
+                                                    ]}
+                                                >
+                                                    <Text
+                                                        style={[
+                                                            styles.rowLabel,
+                                                            { color: palette.muted, fontSize: fs(12) },
+                                                        ]}
+                                                    >
+                                                        DOSE
+                                                    </Text>
+                                                    <Text
+                                                        style={[
+                                                            styles.rowValue,
+                                                            { color: palette.ink, fontSize: fs(14) },
+                                                        ]}
+                                                    >
+                                                        {vacina.dose}
+                                                    </Text>
+                                                </View>
+
+                                                <View
+                                                    style={[
+                                                        styles.row,
+                                                        { borderTopColor: palette.divider },
+                                                    ]}
+                                                >
+                                                    <Text
+                                                        style={[
+                                                            styles.rowLabel,
+                                                            { color: palette.muted, fontSize: fs(12) },
+                                                        ]}
+                                                    >
+                                                        LOTE
+                                                    </Text>
+                                                    <Text
+                                                        style={[
+                                                            styles.rowValue,
+                                                            { color: palette.ink, fontSize: fs(14) },
+                                                        ]}
+                                                    >
+                                                        {vacina.lote}
+                                                    </Text>
+                                                </View>
+
+                                                <View
+                                                    style={[
+                                                        styles.row,
+                                                        { borderTopColor: palette.divider },
+                                                    ]}
+                                                >
+                                                    <Text
+                                                        style={[
+                                                            styles.rowLabel,
+                                                            { color: palette.muted, fontSize: fs(12) },
+                                                        ]}
+                                                    >
+                                                        LOCAL
+                                                    </Text>
+                                                    <Text
+                                                        style={[
+                                                            styles.rowValue,
+                                                            { color: palette.ink, fontSize: fs(14) },
+                                                        ]}
+                                                    >
+                                                        {vacina.local}
+                                                    </Text>
+                                                </View>
+
+                                                <View
+                                                    style={[
+                                                        styles.row,
+                                                        styles.lastRow,
+                                                        { borderTopColor: palette.divider },
+                                                    ]}
+                                                >
+                                                    <Text
+                                                        style={[
+                                                            styles.rowLabel,
+                                                            { color: palette.muted, fontSize: fs(12) },
+                                                        ]}
+                                                    >
+                                                        PRÓXIMA DOSE
+                                                    </Text>
+                                                    <Text
+                                                        style={[
+                                                            styles.rowValue,
+                                                            { color: palette.ink, fontSize: fs(14) },
+                                                        ]}
+                                                    >
+                                                        {vacina.proximaDose}
+                                                    </Text>
+                                                </View>
+                                            </View>
+                                        )}
+                                    </View>
+                                );
+                            })}
+                        </View>
+                    )}
                 </ScrollView>
+
+                <SafeAreaView edges={['bottom']} style={styles.bottomArea}>
+                    <BottomBar
+                        activeTab="historico"
+                        onNavigate={tab => {
+                            if (tab === 'inicio') onInicio();
+                            if (tab === 'dependentes') onAbrirDependentes();
+                            if (tab === 'calendario') onAbrirCalendario();
+                            if (tab === 'vacinas') onAbrirVacinas();
+                        }}
+                    />
+                </SafeAreaView>
             </SafeAreaView>
         </SafeAreaProvider>
     );
@@ -289,7 +506,6 @@ export default function HistoricoScreen({
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: colors.mint,
     },
 
     background: {
@@ -298,11 +514,6 @@ const styles = StyleSheet.create({
         right: 0,
         bottom: 0,
         left: 0,
-        backgroundColor: '#F3F8F6',
-        backgroundImage: [
-            'radial-gradient(ellipse at 0% 0%, #E0F2EC 15%, #E0F2EC00 75%)',
-            'radial-gradient(ellipse at 100% 100%, #E0F2EC 15%, #E0F2EC00 75%)',
-        ].join(', '),
     },
 
     content: {
@@ -318,161 +529,108 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingTop: 12,
-        paddingBottom: 20,
+        gap: 12,
+        paddingTop: 16,
+        paddingBottom: 32,
     },
 
-    headerButton: {
+    headerCircle: {
         width: 44,
         height: 44,
         borderRadius: 22,
-        backgroundColor: colors.back,
         alignItems: 'center',
         justifyContent: 'center',
     },
 
     title: {
-        color: colors.ink,
-        fontSize: 18,
+        flex: 1,
+        textAlign: 'center',
         fontWeight: '700',
     },
 
-    headerSpacer: {
-        width: 44,
-    },
-
-    searchBar: {
-        minHeight: 48,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-        paddingHorizontal: 14,
-        marginBottom: 22,
-        borderRadius: 16,
-        backgroundColor: colors.back,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-
-    searchInput: {
-        flex: 1,
-        minHeight: 46,
-        color: colors.ink,
-        fontSize: 15,
-    },
-
     sectionTitle: {
-        color: colors.muted,
-        fontSize: 13,
         fontWeight: '700',
         letterSpacing: 0.6,
         marginBottom: 12,
     },
 
-    vaccineCard: {
-        padding: 14,
-        marginBottom: 10,
+    searchContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
         borderRadius: 16,
-        backgroundColor: colors.back,
-        borderWidth: 1,
-        borderColor: '#DFE7E4',
+        paddingHorizontal: 14,
+        minHeight: 46,
+        marginBottom: 16,
+    },
+
+    searchInput: {
+        flex: 1,
+    },
+
+    list: {
+        gap: 14,
+    },
+
+    infoCard: {
+        borderRadius: 18,
+        overflow: 'hidden',
     },
 
     cardHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
-        marginBottom: 10,
-    },
-
-    vaccineName: {
-        flex: 1,
-        color: colors.ink,
-        fontSize: 14,
-        fontWeight: '700',
-    },
-
-    statusBadge: {
-        paddingHorizontal: 9,
-        paddingVertical: 4,
-        borderRadius: 12,
-        backgroundColor: '#E6F5F0',
-    },
-
-    statusText: {
-        color: colors.text,
-        fontSize: 10,
-        fontWeight: '700',
-    },
-
-    detailsRow: {
-        flexDirection: 'row',
         justifyContent: 'space-between',
+        paddingHorizontal: 18,
+        paddingVertical: 16,
         gap: 12,
     },
 
-    detailColumn: {
+    cardHeaderText: {
         flex: 1,
-        gap: 3,
     },
 
-    dateColumn: {
-        alignItems: 'flex-end',
+    vaccineName: {
+        fontWeight: '700',
+        marginBottom: 4,
     },
 
-    detailLabel: {
-        color: colors.muted,
-        fontSize: 10,
+    vaccineDate: {},
+
+    row: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 18,
+        paddingVertical: 14,
+        borderTopWidth: 1,
+        gap: 12,
     },
 
-    detailValue: {
-        color: colors.ink,
-        fontSize: 11,
+    lastRow: {
+        paddingBottom: 16,
+    },
+
+    rowLabel: {
         fontWeight: '600',
     },
 
-    emptyCard: {
+    rowValue: {
+        fontWeight: '600',
+        textAlign: 'right',
+        flexShrink: 1,
+    },
+
+    emptyRow: {
+        padding: 20,
         alignItems: 'center',
-        padding: 24,
-        marginBottom: 12,
-        borderRadius: 16,
-        backgroundColor: colors.back,
-        borderWidth: 1,
-        borderColor: '#DFE7E4',
     },
 
-    emptyTitle: {
-        color: colors.ink,
-        fontSize: 15,
-        fontWeight: '700',
-        marginBottom: 6,
-    },
-
-    emptyDescription: {
-        color: colors.muted,
-        fontSize: 13,
+    emptyText: {
         textAlign: 'center',
     },
 
-    downloadButton: {
-        minHeight: 48,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 10,
-        paddingHorizontal: 18,
-        marginTop: 8,
-        borderRadius: 24,
-        backgroundColor: colors.text,
-    },
-
-    downloadText: {
-        color: colors.white,
-        fontSize: 14,
-        fontWeight: '700',
-    },
-
-    pressed: {
-        opacity: 0.8,
+    bottomArea: {
+        backgroundColor: 'transparent',
     },
 });

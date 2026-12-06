@@ -11,7 +11,7 @@ type Props = {
     onPress?: () => void,
 };
 
-export function VacinaCard({ person, vaccine, days, compact = false, onPress }: Props) {
+export function VaccineCard({ person, vaccine, days, compact = false, onPress }: Props) {
     return (
         <Pressable 
             onPress={onPress} 

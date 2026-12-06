@@ -1,27 +1,65 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { colors } from '../theme/colors';
 
+import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { doc, setDoc } from 'firebase/firestore';
+import { auth, db } from '../services/firebaseConfig';
+
 import { AuthField } from '../components/AuthField';
-import { CampoSexo } from '../components/CampoSexo';
 import { GoogleLoginButton } from '../components/GoogleLoginButton';
 import { PrimaryButton } from '../components/PrimaryButton';
 
-// firebase e expo
-import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../services/firebaseConfig';
-
 type Props = {
-  onRegistrarVacinas: () => void;
-  onCadastroSucesso: () => void; 
+  onCadastroConcluido: () => void;
 };
 
-export default function CadastroScreen({ onRegistrarVacinas, onCadastroSucesso }: Props) { 
+const opcoesSexo = ['masculino', 'feminino'] as const;
+
+function validarDataNascimento(texto: string): boolean {
+  const partes = texto.split('/');
+  if (partes.length !== 3) return false;
+
+  const [dia, mes, ano] = partes.map(Number);
+  const anoAtual = new Date().getFullYear();
+  if (!dia || !mes || !ano || ano < 1900 || ano > anoAtual || mes < 1 || mes > 12 || dia < 1 || dia > 31) {
+    return false;
+  }
+
+  const data = new Date(ano, mes - 1, dia);
+  return (
+    data.getFullYear() === ano &&
+    data.getMonth() === mes - 1 &&
+    data.getDate() === dia &&
+    data.getTime() <= Date.now()
+  );
+}
+
+export default function CadastroScreen({ onCadastroConcluido }: Props) {
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
-  const [confirmacaoEmail, setConfirmacaoEmail] = useState('');
+  const [confirmEmail, setConfirmEmail] = useState('');
   const [senha, setSenha] = useState('');
+  const [sexo, setSexo] = useState<'masculino' | 'feminino' | ''>('');
+  const [gestante, setGestante] = useState(false);
   const [birthDate, setBirthDate] = useState('');
+
+  const [carregando, setCarregando] = useState(false);
+
+  function selecionarSexo(valor: 'masculino' | 'feminino') {
+    setSexo(valor);
+    if (valor !== 'feminino') {
+      setGestante(false);
+    }
+  }
 
   function handleBirthDateChange(text: string) {
     const digits = text.replace(/\D/g, '').slice(0, 8);
@@ -31,85 +69,76 @@ export default function CadastroScreen({ onRegistrarVacinas, onCadastroSucesso }
     setBirthDate(formattedDate);
   }
 
-  const fazerCadastro = () => {
-    if (!email.trim() || !senha || !birthDate) {
-      Alert.alert('Atenção', 'Preencha pelo menos o e-mail, senha e data de nascimento!');
+  const handleCriarConta = async () => {
+    const nomeLimpo = nome.trim();
+    const emailLimpo = email.trim().toLowerCase();
+    const confirmEmailLimpo = confirmEmail.trim().toLowerCase();
+
+    if (!nomeLimpo || !emailLimpo || !confirmEmailLimpo || !senha || !birthDate || !sexo) {
+      Alert.alert('Atenção', 'Por favor, preencha todos os campos, incluindo o sexo.');
       return;
     }
 
-    const emailNormalizado = email.trim();
-
-    if (emailNormalizado !== confirmacaoEmail.trim()) {
-      Alert.alert('Erro', 'Os endereços de e-mail não coincidem.');
+    if (emailLimpo !== confirmEmailLimpo) {
+      Alert.alert('Atenção', 'Os emails digitados não coincidem.');
       return;
     }
 
-    // cria o utilizador no firebase auth
-    createUserWithEmailAndPassword(auth, emailNormalizado, senha)
-      .then(() => {
-        // limpa os campos preenchidos
-        setEmail('');
-        setConfirmacaoEmail('');
-        setSenha('');
-        
-        // avisa o AuthScreen.tsx para mudar pra pg de login
-        onCadastroSucesso();
-      })
-      .catch((erro: unknown) => {
-        const codigo =
-          typeof erro === 'object' && erro !== null && 'code' in erro
-            ? String(erro.code)
-            : '';
-        const mensagemOriginal =
-          typeof erro === 'object' && erro !== null && 'message' in erro
-            && typeof erro.message === 'string'
-            ? erro.message
-            : '';
+    if (senha.length < 6) {
+      Alert.alert('Atenção', 'A senha deve ter pelo menos 6 caracteres.');
+      return;
+    }
 
-        const mensagens: Record<string, string> = {
-          'auth/email-already-in-use': 'Este e-mail já tem uma conta. Entre pela aba Login.',
-          'auth/invalid-email': 'Digite um endereço de e-mail válido.',
-          'auth/weak-password': 'A senha não atende aos requisitos do Firebase.',
-          'auth/operation-not-allowed': 'O cadastro por e-mail e senha está desativado no Firebase Authentication.',
-          'auth/network-request-failed': 'Não foi possível conectar ao Firebase. Verifique sua internet e tente novamente.',
-          'auth/too-many-requests': 'Houve muitas tentativas. Aguarde um pouco e tente novamente.',
-          'auth/app-not-authorized': 'Este aplicativo não está autorizado na configuração do Firebase.',
-          'auth/invalid-api-key': 'A chave do Firebase não foi aceita. Confira a configuração do projeto.',
-        };
+    if (!validarDataNascimento(birthDate)) {
+      Alert.alert('Atenção', 'Informe uma data de nascimento válida (DD/MM/AAAA).');
+      return;
+    }
 
-        Alert.alert(
-          'Erro no cadastro',
-          mensagens[codigo] || mensagemOriginal || 'Não foi possível criar a conta.',
-        );
-        console.error('Erro ao criar conta no Firebase:', erro);
+    setCarregando(true);
+
+    try {
+      // 1. Cria a conta no Firebase Authentication
+      const credenciais = await createUserWithEmailAndPassword(auth, emailLimpo, senha);
+      const user = credenciais.user;
+
+      // 2. Salva o perfil completo do usuário no Firestore
+      await setDoc(doc(db, 'usuarios', user.uid), {
+        nome: nomeLimpo,
+        email: emailLimpo,
+        dataNascimento: birthDate,
+        sexo,
+        gestante: sexo === 'feminino' ? gestante : false,
+        criadoEm: new Date(),
       });
+
+      // Limpa os campos antes de avançar para a etapa de registro do histórico
+      setNome('');
+      setEmail('');
+      setConfirmEmail('');
+      setSenha('');
+      setSexo('');
+      setGestante(false);
+      setBirthDate('');
+
+      Alert.alert(
+        'Cadastro realizado!',
+        'Agora você pode registrar seu histórico de vacinas ou pular essa etapa para fazer login.',
+      );
+
+      onCadastroConcluido();
+    } catch (error: any) {
+      console.error('Erro ao criar conta:', error);
+      if (error.code === 'auth/email-already-in-use') {
+        Alert.alert('Erro', 'Este email já possui uma conta.');
+      } else if (error.code === 'auth/invalid-email') {
+        Alert.alert('Erro', 'Informe um endereço de email válido.');
+      } else {
+        Alert.alert('Erro', 'Falha ao criar conta. Verifique sua conexão.');
+      }
+    } finally {
+      setCarregando(false);
+    }
   };
-
-  const styles = StyleSheet.create({
-    registrationNote: {
-      color: colors.muted,
-      fontSize: 13,
-      lineHeight: 19,
-      textAlign: 'center',
-      marginTop: 8,
-      marginBottom: 12,
-    },
-
-    buttonRow: {
-      flexDirection: 'row',
-      gap: 12,
-      marginTop: 8,
-    },
-
-    halfButton: {
-      flex: 1,
-      width: 'auto',
-      minHeight: 48,
-      marginTop: 0,
-      paddingHorizontal: 10,
-      paddingVertical: 8,
-    },
-  });
 
   return (
     <View>
@@ -119,6 +148,7 @@ export default function CadastroScreen({ onRegistrarVacinas, onCadastroSucesso }
         autoComplete="name"
         value={nome}
         onChangeText={setNome}
+        editable={!carregando}
       />
 
       <AuthField
@@ -129,6 +159,7 @@ export default function CadastroScreen({ onRegistrarVacinas, onCadastroSucesso }
         autoComplete="email"
         value={email}
         onChangeText={setEmail}
+        editable={!carregando}
       />
 
       <AuthField
@@ -137,8 +168,9 @@ export default function CadastroScreen({ onRegistrarVacinas, onCadastroSucesso }
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="off"
-        value={confirmacaoEmail}
-        onChangeText={setConfirmacaoEmail}
+        value={confirmEmail}
+        onChangeText={setConfirmEmail}
+        editable={!carregando}
       />
 
       <AuthField
@@ -149,9 +181,45 @@ export default function CadastroScreen({ onRegistrarVacinas, onCadastroSucesso }
         autoComplete="new-password"
         value={senha}
         onChangeText={setSenha}
+        editable={!carregando}
       />
 
-      <CampoSexo />
+      <Text style={styles.fieldLabel}>SEXO</Text>
+      <View style={styles.sexoRow}>
+        {opcoesSexo.map(opcao => (
+          <Pressable
+            key={opcao}
+            disabled={carregando}
+            onPress={() => selecionarSexo(opcao)}
+            style={[styles.sexoOption, sexo === opcao && styles.sexoSelected]}
+          >
+            <Text style={styles.sexoText}>
+              {opcao === 'feminino' ? 'Feminino' : 'Masculino'}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={styles.sexoHint}>
+        Solicitamos essa informação apenas para calcular as sugestões de vacinas recomendadas para o seu perfil.
+      </Text>
+
+      {sexo === 'feminino' && (
+        <View style={styles.gestanteBox}>
+          <View style={styles.gestanteTextos}>
+            <Text style={styles.gestanteTitulo}>Está gestante?</Text>
+            <Text style={styles.gestanteSubtitulo}>
+              Ativa recomendações do pré-natal (dTpa e VVSR) e oculta vacinas contraindicadas na gestação.
+            </Text>
+          </View>
+          <Switch
+            value={gestante}
+            onValueChange={setGestante}
+            disabled={carregando}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+      )}
 
       <AuthField
         label="DATA DE NASCIMENTO"
@@ -160,27 +228,94 @@ export default function CadastroScreen({ onRegistrarVacinas, onCadastroSucesso }
         maxLength={10}
         value={birthDate}
         onChangeText={handleBirthDateChange}
+        editable={!carregando}
       />
 
       <Text style={styles.registrationNote}>
-        Você pode adicionar seus registros de vacinas agora ou se
-        cadastrar e fazer isso depois.
+        Na próxima etapa, você poderá registrar seu histórico de vacinas ou pular para ir ao login.
       </Text>
 
-      <View style={styles.buttonRow}>
-        <PrimaryButton
-          label="Registrar vacinas"
-          onPress={onRegistrarVacinas}
-          style={styles.halfButton}
-        />
-        <PrimaryButton
-          label="Cadastrar"
-          onPress={fazerCadastro}
-          style={styles.halfButton}
-        />
-      </View>
+      {carregando ? (
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 20 }} />
+      ) : (
+        <PrimaryButton label="Cadastrar" onPress={handleCriarConta} />
+      )}
 
       <GoogleLoginButton />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  fieldLabel: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  sexoRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 6,
+  },
+  sexoOption: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.back,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sexoSelected: {
+    backgroundColor: colors.mint,
+    borderColor: colors.primary,
+  },
+  sexoText: {
+    color: colors.ink,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  sexoHint: {
+    color: colors.muted,
+    fontSize: 11,
+    lineHeight: 16,
+    marginBottom: 12,
+  },
+  gestanteBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 14,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.back,
+  },
+  gestanteTextos: {
+    flex: 1,
+    gap: 4,
+  },
+  gestanteTitulo: {
+    color: colors.ink,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  gestanteSubtitulo: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  registrationNote: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+    marginTop: 8,
+    marginBottom: 12,
+  },
+});
