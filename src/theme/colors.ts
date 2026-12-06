@@ -12,6 +12,7 @@ export const colors = {
   inactive: '#bbcfc568',
   mint: '#E6F5F0',
   back: '#fafffc',
+  back2: '#f4fff7',
   background:
     'linear-gradient(to bottom, #E0F2EC 0%, #F4FAF8 60%, #FFFFFF 100%)',
 } as const;
@@ -21,7 +22,7 @@ export type ThemePalette = {
   border: string;
   text: string;
   primary: string;
-  primarySolid: string;
+  primarySolid: string;  
   white: string;
   black: string;
   muted: string;

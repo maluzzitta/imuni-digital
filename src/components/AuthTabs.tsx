@@ -4,12 +4,18 @@ import { AccessibilityInfo, Animated, Easing,  Pressable, StyleSheet, Text, View
 import { colors } from '../theme/colors';
 
 export type AuthMode = 'login' | 'cadastro';
+
 type Props = {
   value: AuthMode;
-  onChange: (value: AuthMode) => void; 
+  onChange: (value: AuthMode) => void;
+  labels?: Record<AuthMode, string>;
 };
 
-export function AuthTabs({ value, onChange }: Props) {
+export function AuthTabs({
+  value,
+  onChange,
+  labels = { login: 'Login', cadastro: 'Cadastro' },
+}: Props) {
   const [width, setWidth] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
 
@@ -82,7 +88,7 @@ export function AuthTabs({ value, onChange }: Props) {
           style={styles.tab}
         >
           <Text style={[styles.label, value === mode && styles.selected]}>
-            {mode === 'cadastro' ? 'Cadastro' : 'Login'}
+            {labels[mode]}
           </Text>
         </Pressable>
       ))}

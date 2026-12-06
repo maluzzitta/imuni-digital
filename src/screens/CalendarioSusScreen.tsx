@@ -1,22 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import {
-    ArrowLeft,
-    BookOpen,
-    ChevronDown,
-    ChevronUp,
-    Search,
-    ShieldAlert,
-} from 'lucide-react-native';
+import { ArrowLeft, Minus, Search } from 'lucide-react-native';
 
 import { BottomBar } from '../components/BottomBar';
 import { colors } from '../theme/colors';
-import {
-    ORIENTACOES_GERAIS_SUS,
-    VACINAS_SUS_2026,
-    type PublicoSus,
-} from '../data/CalendarioSus2026';
+import { ORIENTACOES_GERAIS_SUS, VACINAS_SUS_2026, type PublicoSus } from '../data/CalendarioSus2026';
+import { AuthTabs } from '../components/AuthTabs';
 
 type Props = {
     onVoltar: () => void;
@@ -26,14 +16,31 @@ type Props = {
     onAbrirHistorico?: () => void;
 };
 
-const FILTROS_PUBLICO: Array<{ id: 'todos' | PublicoSus; label: string }> = [
+const PUBLICOS_SUS = [
+    { id: 'crianca', label: 'Crianças', cor: '#22C3BE' },
+    { id: 'adolescente', label: 'Adolescentes', cor: '#930099' },
+    { id: 'adulto', label: 'Adultos', cor: '#1C4587' },
+    { id: 'idoso', label: 'Idosos', cor: '#FB9102' },
+    { id: 'gestante', label: 'Gestantes', cor: '#FC4C92' },
+] as const;
+
+const FILTROS_PUBLICO = [
     { id: 'todos', label: 'Todas (21)' },
-    { id: 'crianca', label: 'Crianças' },
-    { id: 'adolescente', label: 'Adolescentes' },
-    { id: 'adulto', label: 'Adultos' },
-    { id: 'idoso', label: 'Idosos' },
-    { id: 'gestante', label: 'Gestantes' },
-];
+    ...PUBLICOS_SUS,
+] as const;
+
+function IndicadorCard({ aberto }: { aberto: boolean }) {
+    return aberto ? (
+        <Minus size={20} color={colors.text} />
+    ) : (
+        <Image
+            source={require('../../assets/images/imuni-4.png')}
+            resizeMode="contain"
+            accessible={false}
+            style={styles.iconeExpandir}
+        />
+    );
+}
 
 export default function CalendarioSusScreen({
     onVoltar,
@@ -92,9 +99,7 @@ export default function CalendarioSusScreen({
 
                         <Text style={styles.pageTitle}>Calendário do SUS 2026</Text>
 
-                        <View style={styles.headerCircle}>
-                            <BookOpen size={20} color={colors.primary} />
-                        </View>
+                        <View style={{ width: 44 }} />
                     </View>
 
                     <View style={styles.banner}>
@@ -106,25 +111,15 @@ export default function CalendarioSusScreen({
                         </Text>
                     </View>
 
-                    {/* Abas internas: Vacinas x Orientações */}
-                    <View style={styles.tabRow}>
-                        <Pressable
-                            onPress={() => setAba('vacinas')}
-                            style={[styles.tabBtn, aba === 'vacinas' && styles.tabBtnActive]}
-                        >
-                            <Text style={[styles.tabText, aba === 'vacinas' && styles.tabTextActive]}>
-                                Vacinas do SUS
-                            </Text>
-                        </Pressable>
-
-                        <Pressable
-                            onPress={() => setAba('orientacoes')}
-                            style={[styles.tabBtn, aba === 'orientacoes' && styles.tabBtnActive]}
-                        >
-                            <Text style={[styles.tabText, aba === 'orientacoes' && styles.tabTextActive]}>
-                                Orientações Gerais
-                            </Text>
-                        </Pressable>
+                    <View style={{ marginBottom: 16 }}>
+                        <AuthTabs
+                            value={aba === 'vacinas' ? 'login' : 'cadastro'}
+                            onChange={modo => setAba(modo === 'login' ? 'vacinas' : 'orientacoes')}
+                            labels={{
+                                login: 'Vacinas do SUS',
+                                cadastro: 'Orientações gerais',
+                            }}
+                        />
                     </View>
 
                     {aba === 'vacinas' ? (
@@ -154,6 +149,9 @@ export default function CalendarioSusScreen({
                                             publico === item.id && styles.filterChipActive,
                                         ]}
                                     >
+                                        {'cor' in item && (
+                                            <View style={[styles.filtroPonto, { backgroundColor: item.cor }]} />
+                                        )}
                                         <Text
                                             style={[
                                                 styles.filterText,
@@ -180,37 +178,51 @@ export default function CalendarioSusScreen({
                             ) : (
                                 vacinasFiltradas.map(vacina => {
                                     const aberto = expandidoId === vacina.id;
-                                    return (
-                                        <Pressable
-                                            key={vacina.id}
-                                            onPress={() => alternarCard(vacina.id)}
-                                            style={styles.card}
-                                        >
-                                            <View style={styles.cardTop}>
-                                                <View style={styles.siglaBadge}>
-                                                    <Text style={styles.siglaText}>
-                                                        {vacina.sigla}
-                                                    </Text>
-                                                </View>
-                                                <View style={{ flex: 1 }}>
-                                                    <Text style={styles.cardTitle}>
-                                                        {vacina.nome}
-                                                    </Text>
-                                                    <Text style={styles.cardSubtitle}>
-                                                        {vacina.faixaEtaria}
-                                                    </Text>
-                                                </View>
-                                                {aberto ? (
-                                                    <ChevronUp size={20} color={colors.muted} />
-                                                ) : (
-                                                    <ChevronDown size={20} color={colors.muted} />
-                                                )}
-                                            </View>
+                                    const grupos = PUBLICOS_SUS.filter(grupo =>
+                                        vacina.publicos.includes(grupo.id)
+                                    );
+                                    const corBase = grupos[0]?.cor ?? '#BBCFC5';
+                                    const paradas = grupos.length > 1
+                                        ? grupos.map(grupo => `${grupo.cor}A6`)
+                                        : [`${corBase}A6`, `${corBase}33`];
 
-                                            <Text style={styles.cardSummary}>{vacina.previne}</Text>
+                                    const degrade = `linear-gradient(to right, ${paradas.join(', ')})`;
+                                    return (
+                                        <View key={vacina.id} style={[styles.cardMoldura, { backgroundImage: degrade }]}>
+                                            <View style={styles.card}>
+                                            <Pressable
+                                                onPress={() => alternarCard(vacina.id)}
+                                                accessibilityRole="button"
+                                                accessibilityState={{ expanded: aberto }}
+                                                style={styles.cardTop}
+                                            >
+                                                <View style={styles.cardText}>
+                                                    <Text style={styles.cardTitle}>{vacina.nome}</Text>
+                                                    <Text style={styles.cardSummary}>{vacina.previne}</Text>
+
+                                                    {/* <View style={styles.etiquetas}>
+                                                        {PUBLICOS_SUS.filter(grupo => vacina.publicos.includes(grupo.id)).map(grupo => (
+                                                            <View
+                                                                key={grupo.id}
+                                                                style={[styles.etiqueta, { backgroundColor: `${grupo.cor}26` }]}
+                                                            >
+                                                                <Text style={styles.etiquetaTexto}>{grupo.label}</Text>
+                                                            </View>
+                                                        ))}
+                                                    </View>*/}
+                                                </View>
+
+                                                <IndicadorCard aberto={aberto} />
+                                            </Pressable>
 
                                             {aberto && (
                                                 <View style={styles.detailsBox}>
+                                                    <Text style={styles.detailLabel}>Sigla e faixa etária</Text>
+                                                    <Text style={styles.detailValue}>
+                                                        {vacina.sigla} · {vacina.faixaEtaria}
+                                                    </Text>
+                                                    <Text style={styles.detailLabel}>Protege contra</Text>
+                                                    <Text style={styles.detailValue}>{vacina.previne}</Text>
                                                     <Text style={styles.detailLabel}>
                                                         ESQUEMA RECOMENDADO
                                                     </Text>
@@ -234,7 +246,6 @@ export default function CalendarioSusScreen({
 
                                                     <View style={styles.contraBox}>
                                                         <View style={styles.contraHeader}>
-                                                            <ShieldAlert size={15} color="#8C3535" />
                                                             <Text style={styles.contraTitle}>
                                                                 CONTRAINDICAÇÕES
                                                             </Text>
@@ -245,26 +256,43 @@ export default function CalendarioSusScreen({
                                                     </View>
                                                 </View>
                                             )}
-                                        </Pressable>
+                                        </View>
+                                        </View>
                                     );
                                 })
                             )}
                         </>
                     ) : (
                         <View style={styles.orientacoesList}>
-                            {ORIENTACOES_GERAIS_SUS.map(item => (
-                                <View key={item.id} style={styles.orientacaoCard}>
-                                    <Text style={styles.orientacaoTitle}>{item.titulo}</Text>
-                                    <Text style={styles.orientacaoResumo}>{item.resumo}</Text>
-                                    <View style={styles.bulletList}>
-                                        {item.detalhes.map((linha, idx) => (
-                                            <Text key={idx} style={styles.bulletItem}>
-                                                • {linha}
+                            {ORIENTACOES_GERAIS_SUS.map(item => {
+                                const id = `orientacao-${item.id}`;
+                                const aberto = expandidoId === id;
+
+                                return (
+                                    <View key={id} style={styles.orientacaoCard}>
+                                        <Pressable
+                                            onPress={() => alternarCard(id)}
+                                            accessibilityRole="button"
+                                            accessibilityState={{ expanded: aberto }}
+                                            style={styles.cardTop}
+                                        >
+                                            <Text style={[styles.orientacaoTitle, styles.cardText]}>
+                                                {item.titulo}
                                             </Text>
-                                        ))}
+                                            <IndicadorCard aberto={aberto} />
+                                        </Pressable>
+
+                                        {aberto && (
+                                            <View style={styles.detailsBox}>
+                                                <Text style={styles.orientacaoResumo}>{item.resumo}</Text>
+                                                {item.detalhes.map((linha, indice) => (
+                                                    <Text key={indice} style={styles.bulletItem}>• {linha}</Text>
+                                                ))}
+                                            </View>
+                                        )}
                                     </View>
-                                </View>
-                            ))}
+                                );
+                            })}
 
                             <Text style={styles.footnote}>
                                 Fonte: Instrução Normativa do Calendário Nacional de Vacinação 2026 — Ministério da Saúde (PNI/SVSA). Em casos de condições clínicas especiais, procure orientação na UBS ou CRIE.
@@ -291,7 +319,11 @@ export default function CalendarioSusScreen({
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#FFFFFF' },
+    container: { 
+        flex: 1, 
+        backgroundColor: '#FFFFFF' 
+    },
+
     background: {
         position: 'absolute',
         top: 0,
@@ -304,6 +336,7 @@ const styles = StyleSheet.create({
             'radial-gradient(ellipse at 100% 100%, #dff3d7 15%, #99d5be00 75%)',
         ].join(', '),
     },
+
     content: {
         flexGrow: 1,
         width: '100%',
@@ -312,6 +345,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 24,
         paddingBottom: 24,
     },
+
     header: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -319,6 +353,7 @@ const styles = StyleSheet.create({
         paddingTop: 16,
         paddingBottom: 18,
     },
+
     headerCircle: {
         width: 44,
         height: 44,
@@ -327,31 +362,36 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+
     pageTitle: {
         color: colors.ink,
         fontSize: 18,
         fontWeight: '700',
         textAlign: 'center',
     },
+
     banner: {
         padding: 16,
         borderRadius: 18,
-        backgroundColor: colors.mint,
+        backgroundColor: colors.back2,
         borderWidth: 1,
         borderColor: colors.primary,
         marginBottom: 16,
         gap: 6,
     },
+
     bannerTitle: {
         color: colors.ink,
         fontSize: 14,
         fontWeight: '700',
     },
+
     bannerText: {
         color: colors.text,
         fontSize: 12,
         lineHeight: 18,
     },
+
     tabRow: {
         flexDirection: 'row',
         backgroundColor: colors.back,
@@ -362,6 +402,7 @@ const styles = StyleSheet.create({
         marginBottom: 14,
         gap: 6,
     },
+
     tabBtn: {
         flex: 1,
         minHeight: 40,
@@ -369,17 +410,21 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+
     tabBtnActive: {
         backgroundColor: colors.primary,
     },
+
     tabText: {
         color: colors.muted,
         fontSize: 13,
         fontWeight: '700',
     },
+
     tabTextActive: {
         color: colors.ink,
     },
+
     searchBox: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -392,15 +437,18 @@ const styles = StyleSheet.create({
         minHeight: 46,
         marginBottom: 12,
     },
+
     searchInput: {
         flex: 1,
         color: colors.ink,
         fontSize: 14,
     },
+
     filterRow: {
         gap: 8,
         paddingBottom: 12,
     },
+
     filterChip: {
         paddingHorizontal: 14,
         paddingVertical: 8,
@@ -408,46 +456,83 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: colors.border,
         backgroundColor: colors.back,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
     },
+
     filterChipActive: {
         backgroundColor: colors.mint,
         borderColor: colors.primary,
     },
+
     filterText: {
         color: colors.muted,
         fontSize: 12,
         fontWeight: '600',
     },
+
     filterTextActive: {
         color: colors.ink,
         fontWeight: '700',
     },
+
+    filtroPonto: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+    },
+
     resultCount: {
         color: colors.muted,
         fontSize: 12,
         fontWeight: '700',
         marginBottom: 10,
     },
+
     emptyText: {
         color: colors.muted,
         fontSize: 14,
         textAlign: 'center',
         marginTop: 24,
     },
-    card: {
-        backgroundColor: colors.back,
-        borderRadius: 18,
-        borderWidth: 1,
-        borderColor: colors.border,
-        padding: 16,
-        marginBottom: 12,
-        gap: 10,
-    },
+
     cardTop: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
+        gap: 12,
+        minHeight: 44,
     },
+
+    cardText: {
+        flex: 1,
+        minWidth: 0,
+    },
+
+    etiquetas: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginTop: 6,
+    },
+
+    etiqueta: {
+        borderRadius: 8,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+    },
+
+    etiquetaTexto: {
+        color: colors.ink,
+        fontSize: 12,
+        fontWeight: '600',
+    },
+
+    iconeExpandir: {
+        width: 20,
+        height: 20,
+    },
+
     siglaBadge: {
         paddingHorizontal: 10,
         paddingVertical: 6,
@@ -456,26 +541,31 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: colors.primary,
     },
+
     siglaText: {
         color: colors.ink,
         fontSize: 12,
         fontWeight: '700',
     },
+
     cardTitle: {
         color: colors.ink,
         fontSize: 15,
         fontWeight: '700',
     },
+
     cardSubtitle: {
         color: colors.muted,
         fontSize: 12,
         marginTop: 2,
     },
+
     cardSummary: {
         color: colors.text,
         fontSize: 13,
         lineHeight: 19,
     },
+
     detailsBox: {
         marginTop: 4,
         paddingTop: 12,
@@ -483,17 +573,20 @@ const styles = StyleSheet.create({
         borderTopColor: colors.border,
         gap: 6,
     },
+
     detailLabel: {
         color: colors.muted,
         fontSize: 11,
         fontWeight: '700',
         marginTop: 4,
     },
+
     detailValue: {
         color: colors.ink,
         fontSize: 13,
         lineHeight: 19,
     },
+
     contraBox: {
         marginTop: 8,
         padding: 12,
@@ -503,24 +596,29 @@ const styles = StyleSheet.create({
         borderColor: '#E9B9B4',
         gap: 4,
     },
+
     contraHeader: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
     },
+
     contraTitle: {
         color: '#8C3535',
         fontSize: 11,
         fontWeight: '700',
     },
+
     contraText: {
         color: '#785653',
         fontSize: 12,
         lineHeight: 18,
     },
+
     orientacoesList: {
         gap: 12,
     },
+
     orientacaoCard: {
         backgroundColor: colors.back,
         borderRadius: 18,
@@ -529,31 +627,50 @@ const styles = StyleSheet.create({
         padding: 16,
         gap: 8,
     },
+
     orientacaoTitle: {
         color: colors.ink,
         fontSize: 16,
         fontWeight: '700',
     },
+
     orientacaoResumo: {
         color: colors.text,
         fontSize: 13,
         lineHeight: 19,
         fontWeight: '600',
     },
+
     bulletList: {
         gap: 6,
         marginTop: 4,
     },
+
     bulletItem: {
         color: colors.muted,
         fontSize: 13,
         lineHeight: 19,
     },
+
     footnote: {
         color: colors.muted,
         fontSize: 11,
         lineHeight: 17,
         textAlign: 'center',
         marginTop: 8,
+    },
+
+    cardMoldura: {
+        borderRadius: 18,
+        padding: 1.5,
+        marginBottom: 12,
+        backgroundColor: '#E4EEE8',
+    },
+
+    card: {
+        backgroundColor: colors.white,
+        borderRadius: 16.5,
+        padding: 16,
+        gap: 10,
     },
 });
