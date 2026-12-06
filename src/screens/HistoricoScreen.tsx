@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
+    Image, 
     KeyboardAvoidingView,
     Modal,
     Platform,
@@ -14,8 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
-    ChevronDown,
-    ChevronUp,
+    Minus,
     Menu,
     Pencil,
     Search,
@@ -463,9 +463,7 @@ export default function HistoricoScreen({
                                             styles.infoCard,
                                             {
                                                 backgroundColor: palette.cardBg,
-                                                borderColor: palette.isHighContrast
-                                                    ? palette.border
-                                                    : palette.inactive,
+                                                borderColor: palette.isHighContrast ? palette.border : palette.primary,
                                                 borderWidth: palette.borderWidth,
                                             },
                                         ]}
@@ -498,9 +496,14 @@ export default function HistoricoScreen({
                                             </View>
 
                                             {aberto ? (
-                                                <ChevronUp size={20} color={palette.muted} />
+                                                <Minus size={20} color={palette.text} />
                                             ) : (
-                                                <ChevronDown size={20} color={palette.muted} />
+                                                <Image
+                                                    source={require('../../assets/images/imuni-4.png')}
+                                                    resizeMode="contain"
+                                                    accessible={false}
+                                                    style={{ width: 20, height: 20 }}
+                                                />
                                             )}
                                         </Pressable>
 

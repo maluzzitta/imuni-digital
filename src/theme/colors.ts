@@ -14,8 +14,12 @@ export const colors = {
   mint: '#E6F5F0',
   back: '#fafffc',
   back2: '#f4fff7',
-  background:
-    'linear-gradient(to bottom, #E0F2EC 0%, #F4FAF8 60%, #FFFFFF 100%)',
+  background: [
+  'radial-gradient(ellipse at 80% 50%, #00bf633b 0%, #00bf6303 65%)',
+  'radial-gradient(ellipse at 70% 5%, #bef3be 0%, #b8f0a200 65%)',
+  'radial-gradient(ellipse at 0% 100%, #ddf8d2 0%, #d3ffc200 75%)',
+  'radial-gradient(ellipse at 100% 0%, #eeffe8 0%, #eeffe800 65%)',
+].join(', '),
 } as const;
 
 export type ThemePalette = {
