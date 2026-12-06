@@ -8,7 +8,6 @@ import {
     Pressable,
     ScrollView,
     StyleSheet,
-    Switch,
     Text,
     View,
 } from 'react-native';
@@ -16,7 +15,6 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
     Bell,
     BookOpen,
-    CalendarPlus,
     ChevronLeft,
     ChevronRight,
     Menu,
@@ -270,9 +268,6 @@ export default function CalendarScreen({
     const [horaLembreteTexto, setHoraLembreteTexto] = useState(
         preferenciasLembretes.horarioPadrao,
     );
-    const [salvarGoogleAgenda, setSalvarGoogleAgenda] = useState(
-        preferenciasLembretes.googleAgendaPadrao,
-    );
     const [salvandoLembrete, setSalvandoLembrete] = useState(false);
 
     const ehDependente = perfilAtivo?.tipo === 'dependente';
@@ -397,6 +392,7 @@ export default function CalendarScreen({
                         id: docSnap.id,
                         nome: d.nome || d.vacina || 'Vacina',
                         dataAplicacao: formatarDataParaMotor(d.dataAplicacao || d.data),
+                        criadoEm: formatarDataParaMotor(d.criadoEm),
                         dose: d.dose || '',
                         vacinaOficialSus:
                             typeof d.vacinaOficialSus === 'boolean'
@@ -460,8 +456,6 @@ export default function CalendarScreen({
                         dose: d.dose || '',
                         dataHora,
                         notificationId: d.notificationId || null,
-                        calendarEventId: d.calendarEventId || null,
-                        salvoNoGoogleAgenda: Boolean(d.salvoNoGoogleAgenda),
                     });
                 });
 
@@ -528,7 +522,7 @@ export default function CalendarScreen({
                 id: `prevista-${lemb.id}`,
                 pessoa: nomePerfil,
                 vacina: lemb.vacina,
-                detalhe: `${lemb.dose ? `${lemb.dose} • ` : ''}Lembrete às ${formatarHora(lemb.dataHora)}${lemb.salvoNoGoogleAgenda ? ' • Google Agenda' : ''}`,
+                detalhe: `${lemb.dose ? `${lemb.dose} • ` : ''}Lembrete às ${formatarHora(lemb.dataHora)}`,
                 data: lemb.dataHora,
                 cor: corPrevista,
                 status: 'prevista',
@@ -661,7 +655,6 @@ export default function CalendarScreen({
         setVacinaManual(item.nome);
         setDataLembreteTexto(formatarDataParaMotor(dataPadrao));
         setHoraLembreteTexto(preferenciasLembretes.horarioPadrao);
-        setSalvarGoogleAgenda(preferenciasLembretes.googleAgendaPadrao);
         setModalLembreteAberto(true);
     }
 
@@ -680,7 +673,6 @@ export default function CalendarScreen({
         setVacinaManual('');
         setDataLembreteTexto(formatarDataParaMotor(amanha));
         setHoraLembreteTexto(preferenciasLembretes.horarioPadrao);
-        setSalvarGoogleAgenda(preferenciasLembretes.googleAgendaPadrao);
         setModalLembreteAberto(true);
     }
 
@@ -714,7 +706,6 @@ export default function CalendarScreen({
                 vacina: nomeVacina,
                 dose: lembreteAlvo.dose,
                 dataHora,
-                salvarNoGoogleAgenda: salvarGoogleAgenda,
             });
 
             setModalLembreteAberto(false);
@@ -724,13 +715,8 @@ export default function CalendarScreen({
                 detalhes.push('Notificações locais desativadas nas Configurações.');
             } else if (res.notificacaoAgendada) {
                 detalhes.push('Notificação agendada no celular.');
-            }
-            if (salvarGoogleAgenda) {
-                detalhes.push(
-                    res.googleAgendaSalvo
-                        ? 'Google Agenda aberto com o evento preenchido.'
-                        : 'Não foi possível abrir o Google Agenda.',
-                );
+            } else if (res.erroNotificacao) {
+                detalhes.push(res.erroNotificacao);
             }
             Alert.alert('Lembrete criado!', detalhes.join('\n'));
         } catch (erro) {
@@ -1639,19 +1625,6 @@ export default function CalendarScreen({
                                             {formatarData(lemb.dataHora)} às {formatarHora(lemb.dataHora)}
                                             {lemb.dose ? ` • ${lemb.dose}` : ''}
                                         </Text>
-                                        {lemb.salvoNoGoogleAgenda && (
-                                            <View style={styles.googleTag}>
-                                                <CalendarPlus size={13} color={palette.text} />
-                                                <Text
-                                                    style={[
-                                                        styles.googleTagText,
-                                                        { color: palette.text, fontSize: fs(12) },
-                                                    ]}
-                                                >
-                                                    Enviado para o Google Agenda
-                                                </Text>
-                                            </View>
-                                        )}
                                     </View>
                                 ))
                             )}
@@ -1862,49 +1835,6 @@ export default function CalendarScreen({
                                             onChangeText={formatarInputHora}
                                         />
                                     </View>
-                                </View>
-
-                                <View
-                                    style={[
-                                        styles.googleSwitchBox,
-                                        {
-                                            backgroundColor: palette.cardBg,
-                                            borderColor: palette.border,
-                                            borderWidth: palette.borderWidth,
-                                        },
-                                    ]}
-                                >
-                                    <View style={{ flex: 1, gap: 2 }}>
-                                        <Text
-                                            style={[
-                                                styles.googleSwitchTitle,
-                                                { color: palette.ink, fontSize: fs(14) },
-                                            ]}
-                                        >
-                                            Salvar no Google Agenda
-                                        </Text>
-                                        <Text
-                                            style={[
-                                                styles.secondaryText,
-                                                {
-                                                    color: palette.muted,
-                                                    fontSize: fs(12),
-                                                    lineHeight: fs(18),
-                                                },
-                                            ]}
-                                        >
-                                            Adiciona o compromisso também no calendário do seu celular.
-                                        </Text>
-                                    </View>
-                                    <Switch
-                                        value={salvarGoogleAgenda}
-                                        onValueChange={setSalvarGoogleAgenda}
-                                        trackColor={{
-                                            false: palette.border,
-                                            true: palette.primarySolid,
-                                        }}
-                                        thumbColor="#FFFFFF"
-                                    />
                                 </View>
 
                                 <PrimaryButton
@@ -2216,15 +2146,6 @@ const styles = StyleSheet.create({
         padding: 6,
         borderRadius: 10,
     },
-    googleTag: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        marginTop: 4,
-    },
-    googleTagText: {
-        fontWeight: '600',
-    },
     overlay: {
         flex: 1,
         justifyContent: 'center',
@@ -2270,17 +2191,6 @@ const styles = StyleSheet.create({
     dateTimeRow: {
         flexDirection: 'row',
         gap: 10,
-    },
-    googleSwitchBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        padding: 12,
-        borderRadius: 14,
-        marginTop: 8,
-    },
-    googleSwitchTitle: {
-        fontWeight: '700',
     },
     yearGrid: {
         flexDirection: 'row',

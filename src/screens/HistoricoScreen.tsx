@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
+    Alert,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -9,14 +13,24 @@ import {
     View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronDown, ChevronUp, Menu, Search, UserRound, X } from 'lucide-react-native';
+import {
+    ChevronDown,
+    ChevronUp,
+    Menu,
+    Pencil,
+    Search,
+    UserRound,
+    X,
+} from 'lucide-react-native';
 
-import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../services/firebaseConfig';
 import { usePerfilAtivo } from '../contexts/PerfilAtivoContext';
 import { useAcessibilidade } from '../contexts/AcessibilidadeContext';
 
+import { AuthField } from '../components/AuthField';
 import { BottomBar } from '../components/BottomBar';
+import { PrimaryButton } from '../components/PrimaryButton';
 
 type Props = {
     onInicio: () => void;
@@ -26,13 +40,18 @@ type Props = {
     onAbrirVacinas: () => void;
 };
 
-type VacinaHistorico = {
+type VacinaHistoricoItem = {
     id: string;
     nome: string;
     dataAplicacao: string;
+    dataAplicacaoBruta: string;
     dose: string;
+    doseBruta: string;
+    fabricante: string;
     lote: string;
+    loteBruto: string;
     local: string;
+    localBruto: string;
     proximaDose: string;
 };
 
@@ -44,10 +63,35 @@ function formatarData(valor: any): string {
     if (valor instanceof Date) {
         return valor.toLocaleDateString('pt-BR');
     }
-    if (typeof valor === 'string') {
-        return valor;
+    if (typeof valor === 'string' && valor.trim()) {
+        return valor.trim();
     }
     return 'Não informada';
+}
+
+function normalizarDataBruta(valor: any): string {
+    if (!valor) return '';
+    if (typeof valor.toDate === 'function') {
+        const dt = valor.toDate();
+        const d = String(dt.getDate()).padStart(2, '0');
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        return `${d}/${m}/${dt.getFullYear()}`;
+    }
+    if (typeof valor === 'string') return valor.trim();
+    return '';
+}
+
+function validarDataOpcional(texto: string): boolean {
+    const limpa = texto.trim();
+    if (!limpa) return true;
+    const partes = limpa.split('/');
+    if (partes.length !== 3) return false;
+    const [dia, mes, ano] = partes.map(Number);
+    if (!dia || !mes || !ano || ano < 1900 || mes < 1 || mes > 12 || dia < 1 || dia > 31) {
+        return false;
+    }
+    const dt = new Date(ano, mes - 1, dia);
+    return dt.getFullYear() === ano && dt.getMonth() === mes - 1 && dt.getDate() === dia;
 }
 
 export default function HistoricoScreen({
@@ -58,13 +102,23 @@ export default function HistoricoScreen({
     onAbrirVacinas,
 }: Props) {
     const { perfilAtivo } = usePerfilAtivo();
-    const { palette, fs, abrirAcessibilidade } = useAcessibilidade();
+    const { palette, fs, modalAnimationType, abrirAcessibilidade } = useAcessibilidade();
 
     const [nomePerfil, setNomePerfil] = useState('usuário');
-    const [vacinas, setVacinas] = useState<VacinaHistorico[]>([]);
+    const [vacinas, setVacinas] = useState<VacinaHistoricoItem[]>([]);
     const [busca, setBusca] = useState('');
     const [carregando, setCarregando] = useState(true);
     const [expandidoId, setExpandidoId] = useState<string | null>(null);
+
+    // Estado de edição de um registro existente
+    const [editando, setEditando] = useState<VacinaHistoricoItem | null>(null);
+    const [editNome, setEditNome] = useState('');
+    const [editData, setEditData] = useState('');
+    const [editDose, setEditDose] = useState('');
+    const [editFabricante, setEditFabricante] = useState('');
+    const [editLote, setEditLote] = useState('');
+    const [editLocal, setEditLocal] = useState('');
+    const [salvandoEdicao, setSalvandoEdicao] = useState(false);
 
     const corPerfilAtivo =
         perfilAtivo?.tipo === 'dependente' && perfilAtivo.cor
@@ -105,15 +159,27 @@ export default function HistoricoScreen({
                         : !v.pacienteId || v.pacienteId === user.uid,
                 );
 
-                const formatadas: VacinaHistorico[] = filtradas.map(v => ({
-                    id: v.id,
-                    nome: v.nome || v.vacina || 'Vacina sem nome',
-                    dataAplicacao: formatarData(v.dataAplicacao || v.data),
-                    dose: v.dose || 'Não informada',
-                    lote: v.lote || 'Não informado',
-                    local: v.local || v.unidade || 'Não informado',
-                    proximaDose: v.proximaDose ? formatarData(v.proximaDose) : 'Não agendada',
-                }));
+                const formatadas: VacinaHistoricoItem[] = filtradas.map(v => {
+                    const dataBruta = normalizarDataBruta(v.dataAplicacao || v.data);
+                    const doseBruta = v.dose ? String(v.dose).trim() : '';
+                    const loteBruto = v.lote ? String(v.lote).trim() : '';
+                    const localBruto = v.local || v.unidade ? String(v.local || v.unidade).trim() : '';
+
+                    return {
+                        id: v.id,
+                        nome: v.nome || v.vacina || 'Vacina sem nome',
+                        dataAplicacao: formatarData(v.dataAplicacao || v.data),
+                        dataAplicacaoBruta: dataBruta,
+                        dose: doseBruta || 'Não informada',
+                        doseBruta,
+                        fabricante: v.fabricante ? String(v.fabricante).trim() : '',
+                        lote: loteBruto || 'Não informado',
+                        loteBruto,
+                        local: localBruto || 'Não informado',
+                        localBruto,
+                        proximaDose: v.proximaDose ? formatarData(v.proximaDose) : 'Não agendada',
+                    };
+                });
 
                 setVacinas(formatadas);
             } catch (error) {
@@ -128,6 +194,86 @@ export default function HistoricoScreen({
 
     function alternarCard(id: string) {
         setExpandidoId(atual => (atual === id ? null : id));
+    }
+
+    function abrirEdicao(vacina: VacinaHistoricoItem) {
+        setEditando(vacina);
+        setEditNome(vacina.nome);
+        setEditData(vacina.dataAplicacaoBruta);
+        setEditDose(vacina.doseBruta);
+        setEditFabricante(vacina.fabricante);
+        setEditLote(vacina.loteBruto);
+        setEditLocal(vacina.localBruto);
+    }
+
+    function formatarDataInput(texto: string) {
+        const numeros = texto.replace(/\D/g, '').slice(0, 8);
+        const formatada = numeros
+            .replace(/^(\d{2})(\d)/, '$1/$2')
+            .replace(/^(\d{2}\/\d{2})(\d)/, '$1/$2');
+        setEditData(formatada);
+    }
+
+    async function salvarEdicao() {
+        const userId = auth.currentUser?.uid;
+        if (!userId || !editando) return;
+
+        const nomeLimpo = editNome.trim();
+        const dataLimpa = editData.trim();
+        const doseLimpa = editDose.trim();
+        const fabLimpo = editFabricante.trim();
+        const loteLimpo = editLote.trim();
+        const localLimpo = editLocal.trim();
+
+        if (!nomeLimpo) {
+            Alert.alert('Atenção', 'Informe o nome da vacina.');
+            return;
+        }
+
+        if (!validarDataOpcional(dataLimpa)) {
+            Alert.alert('Atenção', 'Informe uma data válida no formato DD/MM/AAAA (ou deixe em branco).');
+            return;
+        }
+
+        setSalvandoEdicao(true);
+        try {
+            await updateDoc(doc(db, 'usuarios', userId, 'vacinas', editando.id), {
+                nome: nomeLimpo,
+                dataAplicacao: dataLimpa,
+                dose: doseLimpa,
+                fabricante: fabLimpo,
+                lote: loteLimpo,
+                local: localLimpo,
+            });
+
+            setVacinas(prev =>
+                prev.map(item =>
+                    item.id === editando.id
+                        ? {
+                              ...item,
+                              nome: nomeLimpo,
+                              dataAplicacao: dataLimpa || 'Não informada',
+                              dataAplicacaoBruta: dataLimpa,
+                              dose: doseLimpa || 'Não informada',
+                              doseBruta: doseLimpa,
+                              fabricante: fabLimpo,
+                              lote: loteLimpo || 'Não informado',
+                              loteBruto: loteLimpo,
+                              local: localLimpo || 'Não informado',
+                              localBruto: localLimpo,
+                          }
+                        : item,
+                ),
+            );
+
+            setEditando(null);
+            Alert.alert('Atualizado!', 'Os dados da vacina foram salvos com sucesso.');
+        } catch (erro) {
+            console.error('Erro ao atualizar registro vacinal:', erro);
+            Alert.alert('Erro', 'Não foi possível salvar as alterações.');
+        } finally {
+            setSalvandoEdicao(false);
+        }
     }
 
     const termo = busca.trim().toLowerCase();
@@ -345,7 +491,9 @@ export default function HistoricoScreen({
                                                         { color: palette.muted, fontSize: fs(13) },
                                                     ]}
                                                 >
-                                                    Aplicada em {vacina.dataAplicacao}
+                                                    {vacina.dataAplicacaoBruta
+                                                        ? `Aplicada em ${vacina.dataAplicacao}`
+                                                        : `${vacina.dose} • Data não informada`}
                                                 </Text>
                                             </View>
 
@@ -457,7 +605,6 @@ export default function HistoricoScreen({
                                                 <View
                                                     style={[
                                                         styles.row,
-                                                        styles.lastRow,
                                                         { borderTopColor: palette.divider },
                                                     ]}
                                                 >
@@ -477,6 +624,36 @@ export default function HistoricoScreen({
                                                     >
                                                         {vacina.proximaDose}
                                                     </Text>
+                                                </View>
+
+                                                <View
+                                                    style={[
+                                                        styles.editActionRow,
+                                                        { borderTopColor: palette.divider },
+                                                    ]}
+                                                >
+                                                    <Pressable
+                                                        onPress={() => abrirEdicao(vacina)}
+                                                        accessibilityRole="button"
+                                                        accessibilityLabel={`Editar ${vacina.nome}`}
+                                                        style={[
+                                                            styles.editButton,
+                                                            {
+                                                                backgroundColor: palette.mint,
+                                                                borderColor: palette.primarySolid,
+                                                            },
+                                                        ]}
+                                                    >
+                                                        <Pencil size={15} color={palette.text} />
+                                                        <Text
+                                                            style={[
+                                                                styles.editButtonText,
+                                                                { color: palette.text, fontSize: fs(13) },
+                                                            ]}
+                                                        >
+                                                            Editar registro
+                                                        </Text>
+                                                    </Pressable>
                                                 </View>
                                             </View>
                                         )}
@@ -498,6 +675,122 @@ export default function HistoricoScreen({
                         }}
                     />
                 </SafeAreaView>
+
+                {/* MODAL DE EDIÇÃO DO REGISTRO VACINAL */}
+                <Modal
+                    visible={editando !== null}
+                    transparent
+                    animationType={modalAnimationType}
+                    onRequestClose={() => setEditando(null)}
+                >
+                    <KeyboardAvoidingView
+                        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                        style={[styles.overlay, { backgroundColor: palette.overlay }]}
+                    >
+                        <Pressable
+                            style={styles.backdrop}
+                            onPress={() => setEditando(null)}
+                        />
+                        <View
+                            style={[
+                                styles.sheet,
+                                {
+                                    backgroundColor: palette.back,
+                                    borderColor: palette.border,
+                                    borderWidth: palette.borderWidth,
+                                },
+                            ]}
+                            accessibilityViewIsModal
+                        >
+                            <ScrollView
+                                showsVerticalScrollIndicator={false}
+                                keyboardShouldPersistTaps="handled"
+                            >
+                                <Text
+                                    style={[
+                                        styles.sheetTitle,
+                                        { color: palette.ink, fontSize: fs(19) },
+                                    ]}
+                                >
+                                    Editar registro vacinal
+                                </Text>
+
+                                <AuthField
+                                    label="NOME DA VACINA"
+                                    value={editNome}
+                                    onChangeText={setEditNome}
+                                    autoCapitalize="sentences"
+                                    editable={!salvandoEdicao}
+                                />
+
+                                <AuthField
+                                    label="DATA DE APLICAÇÃO"
+                                    placeholder="DD/MM/AAAA"
+                                    keyboardType="number-pad"
+                                    maxLength={10}
+                                    value={editData}
+                                    onChangeText={formatarDataInput}
+                                    editable={!salvandoEdicao}
+                                />
+
+                                <AuthField
+                                    label="DOSE"
+                                    placeholder="Ex: 1ª dose, Dose única, Reforço"
+                                    value={editDose}
+                                    onChangeText={setEditDose}
+                                    editable={!salvandoEdicao}
+                                />
+
+                                <AuthField
+                                    label="FABRICANTE"
+                                    value={editFabricante}
+                                    onChangeText={setEditFabricante}
+                                    autoCapitalize="words"
+                                    editable={!salvandoEdicao}
+                                />
+
+                                <AuthField
+                                    label="LOTE"
+                                    value={editLote}
+                                    onChangeText={setEditLote}
+                                    autoCapitalize="characters"
+                                    autoCorrect={false}
+                                    editable={!salvandoEdicao}
+                                />
+
+                                <AuthField
+                                    label="LOCAL DE APLICAÇÃO"
+                                    placeholder="Ex: UBS Central"
+                                    value={editLocal}
+                                    onChangeText={setEditLocal}
+                                    autoCapitalize="words"
+                                    editable={!salvandoEdicao}
+                                />
+
+                                <PrimaryButton
+                                    label={salvandoEdicao ? 'Salvando...' : 'Salvar Alterações'}
+                                    onPress={salvandoEdicao ? undefined : salvarEdicao}
+                                    style={{ marginTop: 12 }}
+                                />
+
+                                <Pressable
+                                    onPress={() => setEditando(null)}
+                                    disabled={salvandoEdicao}
+                                    style={styles.cancelButton}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.cancelText,
+                                            { color: palette.muted, fontSize: fs(15) },
+                                        ]}
+                                    >
+                                        Cancelar
+                                    </Text>
+                                </Pressable>
+                            </ScrollView>
+                        </View>
+                    </KeyboardAvoidingView>
+                </Modal>
             </SafeAreaView>
         </SafeAreaProvider>
     );
@@ -507,7 +800,6 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
     },
-
     background: {
         position: 'absolute',
         top: 0,
@@ -515,7 +807,6 @@ const styles = StyleSheet.create({
         bottom: 0,
         left: 0,
     },
-
     content: {
         flexGrow: 1,
         width: '100%',
@@ -524,7 +815,6 @@ const styles = StyleSheet.create({
         paddingHorizontal: 24,
         paddingBottom: 24,
     },
-
     header: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -533,7 +823,6 @@ const styles = StyleSheet.create({
         paddingTop: 16,
         paddingBottom: 32,
     },
-
     headerCircle: {
         width: 44,
         height: 44,
@@ -541,19 +830,16 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-
     title: {
         flex: 1,
         textAlign: 'center',
         fontWeight: '700',
     },
-
     sectionTitle: {
         fontWeight: '700',
         letterSpacing: 0.6,
         marginBottom: 12,
     },
-
     searchContainer: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -563,20 +849,16 @@ const styles = StyleSheet.create({
         minHeight: 46,
         marginBottom: 16,
     },
-
     searchInput: {
         flex: 1,
     },
-
     list: {
         gap: 14,
     },
-
     infoCard: {
         borderRadius: 18,
         overflow: 'hidden',
     },
-
     cardHeader: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -585,18 +867,14 @@ const styles = StyleSheet.create({
         paddingVertical: 16,
         gap: 12,
     },
-
     cardHeaderText: {
         flex: 1,
     },
-
     vaccineName: {
         fontWeight: '700',
         marginBottom: 4,
     },
-
     vaccineDate: {},
-
     row: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -606,31 +884,73 @@ const styles = StyleSheet.create({
         borderTopWidth: 1,
         gap: 12,
     },
-
-    lastRow: {
-        paddingBottom: 16,
-    },
-
     rowLabel: {
         fontWeight: '600',
     },
-
     rowValue: {
         fontWeight: '600',
         textAlign: 'right',
         flexShrink: 1,
     },
-
+    editActionRow: {
+        paddingHorizontal: 18,
+        paddingVertical: 14,
+        borderTopWidth: 1,
+    },
+    editButton: {
+        alignSelf: 'flex-start',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 14,
+        paddingVertical: 9,
+        borderRadius: 12,
+        borderWidth: 1,
+    },
+    editButtonText: {
+        fontWeight: '700',
+    },
     emptyRow: {
         padding: 20,
         alignItems: 'center',
     },
-
     emptyText: {
         textAlign: 'center',
     },
-
     bottomArea: {
         backgroundColor: 'transparent',
+    },
+    overlay: {
+        flex: 1,
+        justifyContent: 'center',
+        padding: 24,
+    },
+    backdrop: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+    },
+    sheet: {
+        width: '100%',
+        maxWidth: 460,
+        maxHeight: '85%',
+        alignSelf: 'center',
+        padding: 22,
+        borderRadius: 24,
+    },
+    sheetTitle: {
+        fontWeight: '700',
+        marginBottom: 14,
+    },
+    cancelButton: {
+        minHeight: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 8,
+    },
+    cancelText: {
+        fontWeight: '600',
     },
 });

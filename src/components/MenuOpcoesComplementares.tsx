@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import {
   Bell,
-  CalendarPlus,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -71,7 +70,7 @@ const TOPICOS_AJUDA = [
     id: 'lembretes',
     pergunta: 'Como criar lembretes de vacinas?',
     resposta:
-      'No Calendário Inteligente, abra a aba Recomendadas e toque em "Lembrar-me" em qualquer vacina, ou vá em Lembretes para agendar um aviso personalizado. Você pode escolher data, horário e enviar o evento ao Google Agenda.',
+      'No Calendário Inteligente, abra a aba Recomendadas e toque em "Lembrar-me" em qualquer vacina, ou vá em Lembretes para agendar um aviso personalizado escolhendo a data e o horário desejados.',
   },
   {
     id: 'dependentes',
@@ -91,7 +90,7 @@ const RECURSOS_SOBRE = [
   'Caderneta digital com registro manual (sugestões do SUS e vacinas personalizadas) e leitura por escaneamento.',
   'Cálculo automático de próximas vacinas conforme o Calendário Nacional de Vacinação do SUS 2026.',
   'Gestão de dependentes com troca rápida de perfil e isolamento de histórico.',
-  'Calendário inteligente com agendamento de lembretes, notificações locais e integração com Google Agenda.',
+  'Calendário inteligente com agendamento de lembretes e notificações locais.',
   'Guia interativo das 21 vacinas do SUS e recursos de acessibilidade salvos no dispositivo.',
 ] as const;
 
@@ -300,46 +299,6 @@ export function MenuOpcoesComplementares({
                 </Pressable>
               )}
             </View>
-          </View>
-        </View>
-
-        {/* Google Agenda por padrão */}
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: palette.cardBg,
-              borderColor: palette.border,
-              borderWidth: palette.borderWidth,
-            },
-          ]}
-        >
-          <View style={styles.switchRow}>
-            <View style={[styles.iconBox, { backgroundColor: palette.mint }]}>
-              <CalendarPlus size={18} color={palette.text} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.cardTitle, { color: palette.ink, fontSize: fs(14) }]}>
-                Google Agenda por padrão
-              </Text>
-              <Text
-                style={[
-                  styles.cardSubtitle,
-                  { color: palette.muted, fontSize: fs(12), lineHeight: fs(17) },
-                ]}
-              >
-                Mantém a opção "Salvar no Google Agenda" marcada ao criar lembretes.
-              </Text>
-            </View>
-            <Switch
-              value={preferenciasLembretes.googleAgendaPadrao}
-              onValueChange={valor =>
-                onAtualizarPreferencias({ googleAgendaPadrao: valor })
-              }
-              accessibilityLabel="Ativar ou desativar Google Agenda por padrão"
-              trackColor={{ false: palette.border, true: palette.primarySolid }}
-              thumbColor="#FFFFFF"
-            />
           </View>
         </View>
 

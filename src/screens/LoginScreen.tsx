@@ -1,11 +1,7 @@
 import { useState } from 'react';
 import { Alert, View, TouchableOpacity, Text, StyleSheet } from 'react-native';
-import {
-  signInWithEmailAndPassword,
-  sendPasswordResetEmail,
-  signOut,
-} from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 import { AuthField } from '../components/AuthField';
 import { GoogleLoginButton } from '../components/GoogleLoginButton';
@@ -15,14 +11,15 @@ import { colors } from '../theme/colors';
 
 type Props = {
   onEntrar: () => void;
+  onEsqueciSenha: (emailAtual: string) => void;
 };
 
-export default function LoginScreen({ onEntrar }: Props) {
+export default function LoginScreen({ onEntrar, onEsqueciSenha }: Props) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [carregando, setCarregando] = useState(false);
 
-  // Confirma as credenciais no Firebase Auth e valida o cadastro salvo no Firestore.
+  // Autentica no Firebase Auth e garante a existência do documento do perfil no Firestore.
   async function fazerLogin() {
     const emailFormatado = email.trim().toLowerCase();
 
@@ -35,13 +32,29 @@ export default function LoginScreen({ onEntrar }: Props) {
 
     try {
       const credenciais = await signInWithEmailAndPassword(auth, emailFormatado, senha);
-      const userSnap = await getDoc(doc(db, 'usuarios', credenciais.user.uid));
+      const user = credenciais.user;
+      const userRef = doc(db, 'usuarios', user.uid);
+      const userSnap = await getDoc(userRef);
 
       if (!userSnap.exists()) {
-        await signOut(auth);
+        await setDoc(
+          userRef,
+          {
+            nome: user.displayName || '',
+            email: user.email || emailFormatado,
+            dataNascimento: '',
+            sexo: '',
+            gestante: false,
+            criadoEm: new Date(),
+          },
+          { merge: true },
+        );
+
+        setSenha('');
+        onEntrar();
         Alert.alert(
-          'Cadastro não encontrado',
-          'Não localizamos os dados do seu perfil no banco de dados. Realize o cadastro novamente.',
+          'Complete seu perfil',
+          'Sua conta foi acessada! Atualize seu nome, data de nascimento e sexo em "Meu perfil" para ativar o cálculo das próximas vacinas.',
         );
         return;
       }
@@ -54,6 +67,11 @@ export default function LoginScreen({ onEntrar }: Props) {
           'Muitas tentativas',
           'Aguarde alguns minutos antes de tentar entrar novamente ou use "Esqueci minha senha".',
         );
+      } else if (error?.code === 'auth/network-request-failed') {
+        Alert.alert(
+          'Sem conexão',
+          'Falha de conexão com a internet. Verifique sua rede e tente novamente.',
+        );
       } else {
         Alert.alert(
           'Não foi possível entrar',
@@ -62,31 +80,6 @@ export default function LoginScreen({ onEntrar }: Props) {
       }
     } finally {
       setCarregando(false);
-    }
-  }
-
-  async function recuperarSenha() {
-    const emailFormatado = email.trim().toLowerCase();
-
-    if (!emailFormatado) {
-      Alert.alert(
-        'Recuperar Senha',
-        'Por favor, digite seu e-mail no campo acima e clique novamente em "Esqueci minha senha".',
-      );
-      return;
-    }
-
-    try {
-      await sendPasswordResetEmail(auth, emailFormatado);
-      Alert.alert(
-        'E-mail enviado!',
-        'Verifique sua caixa de entrada (e a pasta de spam) para redefinir sua senha.',
-      );
-    } catch {
-      Alert.alert(
-        'Erro',
-        'Não foi possível enviar o e-mail de recuperação. Verifique se o endereço está correto.',
-      );
     }
   }
 
@@ -120,8 +113,9 @@ export default function LoginScreen({ onEntrar }: Props) {
       />
 
       <TouchableOpacity
-        onPress={recuperarSenha}
+        onPress={() => onEsqueciSenha(email.trim())}
         disabled={carregando}
+        accessibilityRole="button"
         style={styles.forgotPasswordContainer}
       >
         <Text style={styles.forgotPasswordText}>Esqueci minha senha</Text>

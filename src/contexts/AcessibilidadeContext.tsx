@@ -15,6 +15,7 @@ import {
   Switch,
   Text,
   View,
+  type TextStyle,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -22,9 +23,11 @@ import {
   BookOpen,
   ChevronRight,
   Contrast,
+  Eye,
   Info,
   Minus,
   Moon,
+  Palette,
   Plus,
   RotateCcw,
   Settings,
@@ -37,6 +40,7 @@ import {
 
 import {
   getThemePalette,
+  type ModoDaltonismo,
   type TemaApp,
   type ThemePalette,
 } from '../theme/colors';
@@ -56,6 +60,12 @@ const ESCALA_MIN = 0.85;
 const ESCALA_MAX = 1.3;
 const PASSO_ESCALA = 0.15;
 
+const FONTE_DISLEXIA = Platform.select({
+  ios: 'Verdana',
+  android: 'sans-serif',
+  default: 'Verdana, Arial, sans-serif',
+});
+
 type SecaoMenu = 'principal' | SecaoComplementarMenu;
 
 type PreferenciasAcessibilidade = {
@@ -63,6 +73,8 @@ type PreferenciasAcessibilidade = {
   altoContraste: boolean;
   escalaFonte: number;
   reduzirAnimacoes: boolean;
+  modoDislexia: boolean;
+  modoDaltonismo: ModoDaltonismo;
 };
 
 const PADRAO: PreferenciasAcessibilidade = {
@@ -70,7 +82,41 @@ const PADRAO: PreferenciasAcessibilidade = {
   altoContraste: false,
   escalaFonte: 1,
   reduzirAnimacoes: false,
+  modoDislexia: false,
+  modoDaltonismo: 'nenhum',
 };
+
+const OPCOES_DALTONISMO: Array<{
+  id: ModoDaltonismo;
+  label: string;
+  detalhe: string;
+  preview: [string, string];
+}> = [
+  {
+    id: 'nenhum',
+    label: 'Padrão',
+    detalhe: 'Cores originais',
+    preview: ['#1E5F46', '#BD2200'],
+  },
+  {
+    id: 'protanopia',
+    label: 'Protanopia',
+    detalhe: 'Vermelho-verde',
+    preview: ['#005AB5', '#B45309'],
+  },
+  {
+    id: 'deuteranopia',
+    label: 'Deuteranopia',
+    detalhe: 'Verde-vermelho',
+    preview: ['#0072B2', '#D55E00'],
+  },
+  {
+    id: 'tritanopia',
+    label: 'Tritanopia',
+    detalhe: 'Azul-amarelo',
+    preview: ['#00796B', '#BE185D'],
+  },
+];
 
 const TITULOS_SECAO: Record<SecaoMenu, string> = {
   principal: 'Menu',
@@ -115,6 +161,7 @@ const ITENS_COMPLEMENTARES: Array<{
 type AcessibilidadeContextType = PreferenciasAcessibilidade & {
   palette: ThemePalette;
   fs: (base: number) => number;
+  ts: (baseSize: number, baseLineHeight?: number) => TextStyle;
   modalAnimationType: 'none' | 'fade';
   menuAberto: boolean;
   abrirAcessibilidade: () => void;
@@ -124,6 +171,8 @@ type AcessibilidadeContextType = PreferenciasAcessibilidade & {
   aumentarFonte: () => void;
   diminuirFonte: () => void;
   setReduzirAnimacoes: (ativo: boolean) => void;
+  setModoDislexia: (ativo: boolean) => void;
+  setModoDaltonismo: (modo: ModoDaltonismo) => void;
   restaurarPadrao: () => void;
   preferenciasLembretes: PreferenciasLembretes;
   atualizarPreferenciasLembretes: (
@@ -139,6 +188,18 @@ const AcessibilidadeContext = createContext<AcessibilidadeContextType>(
 function arredondarEscala(valor: number): number {
   const limitado = Math.min(ESCALA_MAX, Math.max(ESCALA_MIN, valor));
   return Math.round(limitado * 100) / 100;
+}
+
+function validarDaltonismo(valor: unknown): ModoDaltonismo {
+  if (
+    valor === 'nenhum' ||
+    valor === 'protanopia' ||
+    valor === 'deuteranopia' ||
+    valor === 'tritanopia'
+  ) {
+    return valor;
+  }
+  return 'nenhum';
 }
 
 export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
@@ -173,6 +234,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                   ? arredondarEscala(parsed.escalaFonte)
                   : 1,
               reduzirAnimacoes: Boolean(parsed.reduzirAnimacoes),
+              modoDislexia: Boolean(parsed.modoDislexia),
+              modoDaltonismo: validarDaltonismo(parsed.modoDaltonismo),
             });
           }
           setPreferenciasLembretes(prefsLemb);
@@ -229,14 +292,75 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
     }
   }, [preferencias.reduzirAnimacoes]);
 
+  // Na Web, aplica espaçamento de leitura para dislexia globalmente
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const doc = (globalThis as any).document;
+    if (!doc?.head) return;
+
+    const styleId = 'imuni-dyslexia-style';
+    const existente = doc.getElementById(styleId);
+
+    if (preferencias.modoDislexia) {
+      if (!existente) {
+        const styleEl = doc.createElement('style');
+        styleEl.id = styleId;
+        styleEl.textContent =
+          'body, div, span, p, input, button { font-family: Verdana, Arial, sans-serif !important; letter-spacing: 0.055em !important; word-spacing: 0.14em !important; }';
+        doc.head.appendChild(styleEl);
+      }
+    } else if (existente) {
+      existente.remove();
+    }
+  }, [preferencias.modoDislexia]);
+
   const palette = useMemo(
-    () => getThemePalette(preferencias.tema, preferencias.altoContraste),
-    [preferencias.tema, preferencias.altoContraste],
+    () =>
+      getThemePalette(
+        preferencias.tema,
+        preferencias.altoContraste,
+        preferencias.modoDaltonismo,
+        preferencias.modoDislexia,
+      ),
+    [
+      preferencias.tema,
+      preferencias.altoContraste,
+      preferencias.modoDaltonismo,
+      preferencias.modoDislexia,
+    ],
   );
 
   const fs = useMemo(
     () => (base: number) => Math.round(base * preferencias.escalaFonte),
     [preferencias.escalaFonte],
+  );
+
+  // Helper de estilo tipográfico: aplica escala de fonte e, no Modo Dislexia,
+  // reforça espaçamento entre letras, entrelinha generosa e fonte sem serifa limpa.
+  const ts = useMemo(
+    () =>
+      (baseSize: number, baseLineHeight?: number): TextStyle => {
+        const fontSize = Math.round(baseSize * preferencias.escalaFonte);
+
+        if (!preferencias.modoDislexia) {
+          return baseLineHeight
+            ? { fontSize, lineHeight: Math.round(baseLineHeight * preferencias.escalaFonte) }
+            : { fontSize };
+        }
+
+        const minLineHeight = Math.round(fontSize * 1.5);
+        const lineHeight = baseLineHeight
+          ? Math.max(Math.round(baseLineHeight * preferencias.escalaFonte), minLineHeight)
+          : minLineHeight;
+
+        return {
+          fontSize,
+          lineHeight,
+          letterSpacing: 0.85,
+          fontFamily: FONTE_DISLEXIA,
+        };
+      },
+    [preferencias.escalaFonte, preferencias.modoDislexia],
   );
 
   const modalAnimationType: 'none' | 'fade' = preferencias.reduzirAnimacoes
@@ -263,6 +387,12 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
 
   const setReduzirAnimacoes = (reduzirAnimacoes: boolean) =>
     setPreferencias(prev => ({ ...prev, reduzirAnimacoes }));
+
+  const setModoDislexia = (modoDislexia: boolean) =>
+    setPreferencias(prev => ({ ...prev, modoDislexia }));
+
+  const setModoDaltonismo = (modoDaltonismo: ModoDaltonismo) =>
+    setPreferencias(prev => ({ ...prev, modoDaltonismo }));
 
   const restaurarPadrao = () => setPreferencias(PADRAO);
 
@@ -294,6 +424,7 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
         ...preferencias,
         palette,
         fs,
+        ts,
         modalAnimationType,
         menuAberto,
         abrirAcessibilidade,
@@ -303,6 +434,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
         aumentarFonte,
         diminuirFonte,
         setReduzirAnimacoes,
+        setModoDislexia,
+        setModoDaltonismo,
         restaurarPadrao,
         preferenciasLembretes,
         atualizarPreferenciasLembretes,
@@ -359,10 +492,7 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                 )}
 
                 <Text
-                  style={[
-                    styles.title,
-                    { color: palette.ink, fontSize: fs(18) },
-                  ]}
+                  style={[styles.title, ts(18), { color: palette.ink }]}
                   numberOfLines={1}
                 >
                   {TITULOS_SECAO[secaoAtiva]}
@@ -392,7 +522,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                   <Text
                     style={[
                       styles.sectionLabel,
-                      { color: palette.muted, fontSize: fs(11) },
+                      ts(11),
+                      { color: palette.muted },
                     ]}
                   >
                     ACESSIBILIDADE
@@ -418,7 +549,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                       <Text
                         style={[
                           styles.cardTitle,
-                          { color: palette.ink, fontSize: fs(14) },
+                          ts(14),
+                          { color: palette.ink },
                         ]}
                       >
                         Tema de visualização
@@ -451,7 +583,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                         <Text
                           style={[
                             styles.segmentText,
-                            { color: palette.ink, fontSize: fs(13) },
+                            ts(13),
+                            { color: palette.ink },
                           ]}
                         >
                           Claro
@@ -483,7 +616,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                         <Text
                           style={[
                             styles.segmentText,
-                            { color: palette.ink, fontSize: fs(13) },
+                            ts(13),
+                            { color: palette.ink },
                           ]}
                         >
                           Escuro
@@ -510,7 +644,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                       <Text
                         style={[
                           styles.cardTitle,
-                          { color: palette.ink, fontSize: fs(14) },
+                          ts(14),
+                          { color: palette.ink },
                         ]}
                       >
                         Alto contraste
@@ -518,7 +653,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                       <Text
                         style={[
                           styles.cardSubtitle,
-                          { color: palette.muted, fontSize: fs(12) },
+                          ts(12, 17),
+                          { color: palette.muted },
                         ]}
                       >
                         Reforça bordas e cores para facilitar a leitura.
@@ -536,7 +672,146 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                     />
                   </View>
 
-                  {/* 3. Tamanho da fonte */}
+                  {/* 3. Modo Dislexia */}
+                  <View
+                    style={[
+                      styles.switchCard,
+                      {
+                        backgroundColor: palette.cardBg,
+                        borderColor: palette.border,
+                        borderWidth: palette.borderWidth,
+                      },
+                    ]}
+                  >
+                    <View style={styles.switchIconBox}>
+                      <Eye size={18} color={palette.text} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.cardTitle,
+                          ts(14),
+                          { color: palette.ink },
+                        ]}
+                      >
+                        Leitura para dislexia
+                      </Text>
+                      <Text
+                        style={[
+                          styles.cardSubtitle,
+                          ts(12, 17),
+                          { color: palette.muted },
+                        ]}
+                      >
+                        Fundo suave anti-reflexo, fonte limpa e maior espaçamento entre letras e linhas.
+                      </Text>
+                    </View>
+                    <Switch
+                      value={preferencias.modoDislexia}
+                      onValueChange={setModoDislexia}
+                      accessibilityLabel="Alternar modo de leitura para dislexia"
+                      trackColor={{
+                        false: palette.border,
+                        true: palette.primarySolid,
+                      }}
+                      thumbColor="#FFFFFF"
+                    />
+                  </View>
+
+                  {/* 4. Modo Daltonismo */}
+                  <View
+                    style={[
+                      styles.card,
+                      {
+                        backgroundColor: palette.cardBg,
+                        borderColor: palette.border,
+                        borderWidth: palette.borderWidth,
+                      },
+                    ]}
+                  >
+                    <View style={styles.cardHeaderRow}>
+                      <Palette size={18} color={palette.text} />
+                      <Text
+                        style={[
+                          styles.cardTitle,
+                          ts(14),
+                          { color: palette.ink },
+                        ]}
+                      >
+                        Filtro para daltonismo
+                      </Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.cardSubtitle,
+                        ts(12, 17),
+                        { color: palette.muted, marginTop: -4 },
+                      ]}
+                    >
+                      Adapta cores de destaque e alertas para paletas de alto discernimento.
+                    </Text>
+
+                    <View style={styles.daltonismoGrid}>
+                      {OPCOES_DALTONISMO.map(opcao => {
+                        const selecionado = preferencias.modoDaltonismo === opcao.id;
+                        return (
+                          <Pressable
+                            key={opcao.id}
+                            onPress={() => setModoDaltonismo(opcao.id)}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: selecionado }}
+                            style={[
+                              styles.daltonismoBtn,
+                              {
+                                borderColor: selecionado
+                                  ? palette.primarySolid
+                                  : palette.border,
+                                borderWidth: selecionado ? 2 : 1,
+                                backgroundColor: selecionado
+                                  ? palette.mint
+                                  : palette.white,
+                              },
+                            ]}
+                          >
+                            <View style={styles.previewDots}>
+                              <View
+                                style={[
+                                  styles.previewDot,
+                                  { backgroundColor: opcao.preview[0] },
+                                ]}
+                              />
+                              <View
+                                style={[
+                                  styles.previewDot,
+                                  { backgroundColor: opcao.preview[1] },
+                                ]}
+                              />
+                            </View>
+                            <Text
+                              style={[
+                                styles.daltonismoLabel,
+                                ts(12),
+                                { color: palette.ink },
+                              ]}
+                            >
+                              {opcao.label}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.daltonismoSub,
+                                ts(10),
+                                { color: palette.muted },
+                              ]}
+                            >
+                              {opcao.detalhe}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  {/* 5. Tamanho da fonte */}
                   <View
                     style={[
                       styles.card,
@@ -552,7 +827,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                       <Text
                         style={[
                           styles.cardTitle,
-                          { color: palette.ink, fontSize: fs(14) },
+                          ts(14),
+                          { color: palette.ink },
                         ]}
                       >
                         Tamanho da fonte
@@ -579,7 +855,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                         <Text
                           style={[
                             styles.fontBtnText,
-                            { color: palette.ink, fontSize: fs(13) },
+                            ts(13),
+                            { color: palette.ink },
                           ]}
                         >
                           A-
@@ -589,7 +866,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                       <Text
                         style={[
                           styles.fontPercent,
-                          { color: palette.ink, fontSize: fs(15) },
+                          ts(15),
+                          { color: palette.ink },
                         ]}
                       >
                         {porcentagemFonte}%
@@ -614,7 +892,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                         <Text
                           style={[
                             styles.fontBtnText,
-                            { color: palette.ink, fontSize: fs(13) },
+                            ts(13),
+                            { color: palette.ink },
                           ]}
                         >
                           A+
@@ -623,7 +902,7 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                     </View>
                   </View>
 
-                  {/* 4. Reduzir animações */}
+                  {/* 6. Reduzir animações */}
                   <View
                     style={[
                       styles.switchCard,
@@ -641,7 +920,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                       <Text
                         style={[
                           styles.cardTitle,
-                          { color: palette.ink, fontSize: fs(14) },
+                          ts(14),
+                          { color: palette.ink },
                         ]}
                       >
                         Reduzir animações
@@ -649,7 +929,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                       <Text
                         style={[
                           styles.cardSubtitle,
-                          { color: palette.muted, fontSize: fs(12) },
+                          ts(12, 17),
+                          { color: palette.muted },
                         ]}
                       >
                         Desativa transições e efeitos de movimento na interface.
@@ -676,7 +957,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                     <Text
                       style={[
                         styles.resetText,
-                        { color: palette.muted, fontSize: fs(13) },
+                        ts(13),
+                        { color: palette.muted },
                       ]}
                     >
                       Restaurar padrão de acessibilidade
@@ -687,9 +969,9 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                   <Text
                     style={[
                       styles.sectionLabel,
+                      ts(11),
                       {
                         color: palette.muted,
-                        fontSize: fs(11),
                         marginTop: 18,
                       },
                     ]}
@@ -734,7 +1016,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                             <Text
                               style={[
                                 styles.cardTitle,
-                                { color: palette.ink, fontSize: fs(14) },
+                                ts(14),
+                                { color: palette.ink },
                               ]}
                             >
                               {item.titulo}
@@ -742,7 +1025,8 @@ export function AcessibilidadeProvider({ children }: { children: ReactNode }) {
                             <Text
                               style={[
                                 styles.cardSubtitle,
-                                { color: palette.muted, fontSize: fs(12) },
+                                ts(12, 17),
+                                { color: palette.muted },
                               ]}
                             >
                               {item.subtitulo}
@@ -843,7 +1127,6 @@ const styles = StyleSheet.create({
   },
   cardSubtitle: {
     marginTop: 2,
-    lineHeight: 17,
   },
   segmentedRow: {
     flexDirection: 'row',
@@ -862,6 +1145,35 @@ const styles = StyleSheet.create({
   segmentText: {
     fontWeight: '700',
   },
+  daltonismoGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  daltonismoBtn: {
+    width: '48%',
+    minHeight: 68,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    justifyContent: 'center',
+    gap: 3,
+  },
+  previewDots: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 2,
+  },
+  previewDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  daltonismoLabel: {
+    fontWeight: '700',
+  },
+  daltonismoSub: {},
   switchCard: {
     borderRadius: 16,
     padding: 14,
