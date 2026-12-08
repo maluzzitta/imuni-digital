@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Image,
@@ -11,7 +11,8 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowRight, Bell, Menu, UserRound } from 'lucide-react-native';
 
-import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
+import { onAuthStateChanged } from 'firebase/auth';
+import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { auth, db } from '../services/firebaseConfig';
 import { usePerfilAtivo } from '../contexts/PerfilAtivoContext';
 import { useAcessibilidade } from '../contexts/AcessibilidadeContext';
@@ -144,9 +145,12 @@ export default function DashboardScreen({
 
     const scrollRef = useRef<any>(null);
 
+    const [userId, setUserId] = useState<string | null>(auth.currentUser?.uid || null);
     const [nomeTitular, setNomeTitular] = useState('usuário');
-    const [dependentes, setDependentes] = useState<DependenteDashboard[]>([]);
-    const [carregando, setCarregando] = useState(true);
+    const [todasVacinas, setTodasVacinas] = useState<any[]>([]);
+    const [dependentesDocs, setDependentesDocs] = useState<any[]>([]);
+    const [carregandoVacinas, setCarregandoVacinas] = useState(true);
+    const [carregandoDependentes, setCarregandoDependentes] = useState(true);
 
     const nomePerfilAtivo =
         perfilAtivo?.tipo === 'dependente'
@@ -160,85 +164,147 @@ export default function DashboardScreen({
 
     const resumoProxima = resumirSugestao(proximaCalculada, perfilIncompleto);
 
+    // 1. Mantém o UID sincronizado mesmo após recarregar a página na Web
     useEffect(() => {
-        async function carregarDashboard() {
-            const user = auth.currentUser;
-            if (!user) {
-                setCarregando(false);
-                return;
-            }
+        const unsubAuth = onAuthStateChanged(auth, user => {
+            setUserId(user?.uid || null);
+        });
+        return () => unsubAuth();
+    }, []);
 
-            setCarregando(true);
-            try {
-                const userSnap = await getDoc(doc(db, 'usuarios', user.uid));
-                if (userSnap.exists()) {
-                    const dados = userSnap.data();
-                    if (dados.nome) {
-                        setNomeTitular(dados.nome.split(' ')[0]);
-                    }
-                }
-
-                const vacinasSnap = await getDocs(collection(db, 'usuarios', user.uid, 'vacinas'));
-                const todasVacinas = vacinasSnap.docs.map(d => ({
-                    id: d.id,
-                    ...d.data(),
-                })) as any[];
-
-                const qDep = query(
-                    collection(db, 'dependentes'),
-                    where('responsavelUID', '==', user.uid),
-                );
-                const depSnap = await getDocs(qDep);
-
-                const listaDep: DependenteDashboard[] = depSnap.docs.map(d => {
-                    const dados = d.data();
-                    const dataNascStr = formatarDataParaMotor(dados.dataNascimento || dados.nascimento);
-                    const vacinasDep = todasVacinas
-                        .filter(v => v.pacienteId === d.id)
-                        .map(v => ({
-                            id: v.id,
-                            nome: v.nome || v.vacina || '',
-                            dataAplicacao: formatarDataParaMotor(v.dataAplicacao || v.data),
-                            dose: v.dose || '',
-                            vacinaOficialSus:
-                                typeof v.vacinaOficialSus === 'boolean'
-                                    ? v.vacinaOficialSus
-                                    : null,
-                            codigoSus: v.codigoSus || null,
-                        }));
-
-                    const calculoDep = calcularProximasVacinas(
-                        {
-                            dataNascimento: dataNascStr,
-                            sexo: dados.sexo || '',
-                            gestante: Boolean(dados.gestante),
-                        },
-                        vacinasDep,
-                    );
-                    const proxDep = resumirSugestao(calculoDep.proximaVacina, !dataNascStr);
-
-                    return {
-                        id: d.id,
-                        nome: dados.nome || 'Dependente',
-                        dataNascimento: converterParaDate(dados.dataNascimento) || undefined,
-                        sexo: dados.sexo || '',
-                        cor: dados.cor || '#BD2200',
-                        proximaVacina: proxDep.vaccine,
-                        diasProxima: proxDep.days,
-                        statusProxima: proxDep.status,
-                    };
-                });
-
-                setDependentes(listaDep);
-            } catch (error) {
-                console.error('Erro ao carregar dados do Dashboard:', error);
-            } finally {
-                setCarregando(false);
-            }
+    // 2. Escuta o perfil titular em tempo real (funciona com cache offline)
+    useEffect(() => {
+        if (!userId) {
+            setNomeTitular('usuário');
+            return;
         }
 
-        carregarDashboard();
-    }, [perfilAtivo]);
+        const unsubUsuario = onSnapshot(
+            doc(db, 'usuarios', userId),
+            snap => {
+                if (snap.exists()) {
+                    const dados = snap.data();
+                    if (dados.nome) {
+                        setNomeTitular(String(dados.nome).trim().split(' ')[0]);
+                    }
+                }
+            },
+            erro => {
+                console.error('Erro ao escutar perfil no Dashboard:', erro);
+            },
+        );
+
+        return () => unsubUsuario();
+    }, [userId]);
+
+    // 3. Escuta as vacinas da conta em tempo real (funciona com cache offline)
+    useEffect(() => {
+        if (!userId) {
+            setTodasVacinas([]);
+            setCarregandoVacinas(false);
+            return;
+        }
+
+        setCarregandoVacinas(true);
+        const unsubVacinas = onSnapshot(
+            collection(db, 'usuarios', userId, 'vacinas'),
+            snap => {
+                setTodasVacinas(
+                    snap.docs.map(d => ({
+                        id: d.id,
+                        ...d.data(),
+                    })),
+                );
+                setCarregandoVacinas(false);
+            },
+            erro => {
+                console.error('Erro ao escutar vacinas no Dashboard:', erro);
+                setTodasVacinas([]);
+                setCarregandoVacinas(false);
+            },
+        );
+
+        return () => unsubVacinas();
+    }, [userId]);
+
+    // 4. Escuta os dependentes em tempo real (funciona com cache offline)
+    useEffect(() => {
+        if (!userId) {
+            setDependentesDocs([]);
+            setCarregandoDependentes(false);
+            return;
+        }
+
+        setCarregandoDependentes(true);
+        const qDep = query(
+            collection(db, 'dependentes'),
+            where('responsavelUID', '==', userId),
+        );
+
+        const unsubDep = onSnapshot(
+            qDep,
+            snap => {
+                setDependentesDocs(
+                    snap.docs.map(d => ({
+                        id: d.id,
+                        ...d.data(),
+                    })),
+                );
+                setCarregandoDependentes(false);
+            },
+            erro => {
+                console.error('Erro ao escutar dependentes no Dashboard:', erro);
+                setDependentesDocs([]);
+                setCarregandoDependentes(false);
+            },
+        );
+
+        return () => unsubDep();
+    }, [userId]);
+
+    const dependentes = useMemo<DependenteDashboard[]>(() => {
+        return dependentesDocs.map(dados => {
+            const dataNascStr = formatarDataParaMotor(
+                dados.dataNascimento || dados.nascimento,
+            );
+            const vacinasDep = todasVacinas
+                .filter(v => v.pacienteId === dados.id)
+                .map(v => ({
+                    id: v.id,
+                    nome: v.nome || v.vacina || '',
+                    dataAplicacao: formatarDataParaMotor(v.dataAplicacao || v.data),
+                    dose: v.dose || '',
+                    vacinaOficialSus:
+                        typeof v.vacinaOficialSus === 'boolean'
+                            ? v.vacinaOficialSus
+                            : null,
+                    codigoSus: v.codigoSus || null,
+                }));
+
+            const calculoDep = calcularProximasVacinas(
+                {
+                    dataNascimento: dataNascStr,
+                    sexo: dados.sexo || '',
+                    gestante: Boolean(dados.gestante),
+                },
+                vacinasDep,
+            );
+            const proxDep = resumirSugestao(calculoDep.proximaVacina, !dataNascStr);
+
+            return {
+                id: dados.id,
+                nome: dados.nome || 'Dependente',
+                dataNascimento: converterParaDate(dados.dataNascimento) || undefined,
+                sexo: dados.sexo || '',
+                cor: dados.cor || '#BD2200',
+                proximaVacina: proxDep.vaccine,
+                diasProxima: proxDep.days,
+                statusProxima: proxDep.status,
+            };
+        });
+    }, [dependentesDocs, todasVacinas]);
+
+    const carregando = carregandoVacinas || carregandoDependentes;
 
     return (
         <SafeAreaProvider>

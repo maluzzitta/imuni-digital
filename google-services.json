@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "329457616097",
+    "project_id": "fir-imunidigital-v3-1c061",
+    "storage_bucket": "fir-imunidigital-v3-1c061.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:329457616097:android:f27650b14529ee45f163a0",
+        "android_client_info": {
+          "package_name": "com.imunidigital.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "329457616097-toemll2digdmc6qfmqv694f913r3jlnr.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDbnJZngy-ISTa18V1NMnA4zGSHPoumihk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "329457616097-toemll2digdmc6qfmqv694f913r3jlnr.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

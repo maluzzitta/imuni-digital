@@ -2,18 +2,36 @@
   "expo": {
     "name": "Imuni Digital",
     "slug": "imuni-digital",
+    "scheme": "imunidigital",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "icon": "./assets/images/imuni-4.png",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.imunidigital.app"
     },
     "android": {
+      "package": "com.imunidigital.app",
+      "googleServicesFile": "./google-services.json",
       "predictiveBackGestureEnabled": false
     },
     "plugins": [
       "expo-sharing",
-      "expo-router"
-    ]
+      "expo-router",
+      "expo-notifications",
+      "@react-native-google-signin/google-signin"
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "07f7bd87-fd01-4c42-a977-add474a93a0e"
+      }
+    },
+    "owner": "carolinavillaca"
   }
 }

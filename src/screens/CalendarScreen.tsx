@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -15,6 +15,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
     Bell,
     BookOpen,
+    CalendarPlus,
+    Check,
     ChevronLeft,
     ChevronRight,
     Menu,
@@ -37,6 +39,7 @@ import {
     removerLembreteVacina,
     type LembreteVacina,
 } from '../services/lembretesService';
+import { abrirNoGoogleAgenda } from '../services/googleAgendaService';
 
 import { AuthField } from '../components/AuthField';
 import { BottomBar } from '../components/BottomBar';
@@ -227,7 +230,7 @@ export default function CalendarScreen({
         preferenciasLembretes,
     } = useAcessibilidade();
 
-    const scrollRef = useRef<ScrollView>(null);
+    const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
     const jaRolouParaSecaoInicial = useRef(false);
 
     const [hoje] = useState(() => {
@@ -265,9 +268,10 @@ export default function CalendarScreen({
     } | null>(null);
     const [vacinaManual, setVacinaManual] = useState('');
     const [dataLembreteTexto, setDataLembreteTexto] = useState('');
-    const [horaLembreteTexto, setHoraLembreteTexto] = useState(
+    const [horaLembreteTexto, setHoraLembreteTexto] = useState<string>(
         preferenciasLembretes.horarioPadrao,
     );
+    const [adicionarGoogleAgenda, setAdicionarGoogleAgenda] = useState(false);
     const [salvandoLembrete, setSalvandoLembrete] = useState(false);
 
     const ehDependente = perfilAtivo?.tipo === 'dependente';
@@ -655,6 +659,7 @@ export default function CalendarScreen({
         setVacinaManual(item.nome);
         setDataLembreteTexto(formatarDataParaMotor(dataPadrao));
         setHoraLembreteTexto(preferenciasLembretes.horarioPadrao);
+        setAdicionarGoogleAgenda(false);
         setModalLembreteAberto(true);
     }
 
@@ -673,7 +678,37 @@ export default function CalendarScreen({
         setVacinaManual('');
         setDataLembreteTexto(formatarDataParaMotor(amanha));
         setHoraLembreteTexto(preferenciasLembretes.horarioPadrao);
+        setAdicionarGoogleAgenda(false);
         setModalLembreteAberto(true);
+    }
+
+    async function handleAbrirGoogleAgenda(params: {
+        vacina: string;
+        pessoa: string;
+        dose?: string;
+        dataHora: Date;
+    }) {
+        const titulo = `Vacina: ${params.vacina} (${params.pessoa})`;
+        const descricao = [
+            'Lembrete criado pelo ImuniDigital.',
+            params.dose ? `Dose: ${params.dose}` : '',
+            `Perfil: ${params.pessoa}`,
+        ]
+            .filter(Boolean)
+            .join('\n');
+
+        const abriu = await abrirNoGoogleAgenda({
+            titulo,
+            data: params.dataHora,
+            descricao,
+        });
+
+        if (!abriu) {
+            Alert.alert(
+                'Erro',
+                'Não foi possível abrir o Google Agenda neste aparelho.',
+            );
+        }
     }
 
     async function handleSalvarLembrete() {
@@ -696,6 +731,7 @@ export default function CalendarScreen({
             return;
         }
 
+        const deveAbrirGoogleAgenda = adicionarGoogleAgenda;
         setSalvandoLembrete(true);
         try {
             const res = await criarLembreteVacina({
@@ -718,7 +754,32 @@ export default function CalendarScreen({
             } else if (res.erroNotificacao) {
                 detalhes.push(res.erroNotificacao);
             }
-            Alert.alert('Lembrete criado!', detalhes.join('\n'));
+
+            if (deveAbrirGoogleAgenda) {
+                await handleAbrirGoogleAgenda({
+                    vacina: nomeVacina,
+                    pessoa: lembreteAlvo.pessoa,
+                    dose: lembreteAlvo.dose,
+                    dataHora,
+                });
+                Alert.alert('Lembrete criado!', detalhes.join('\n'));
+            } else if (Platform.OS === 'web') {
+                Alert.alert('Lembrete criado!', detalhes.join('\n'));
+            } else {
+                Alert.alert('Lembrete criado!', detalhes.join('\n'), [
+                    { text: 'OK', style: 'cancel' },
+                    {
+                        text: 'Abrir no Google Agenda',
+                        onPress: () =>
+                            handleAbrirGoogleAgenda({
+                                vacina: nomeVacina,
+                                pessoa: lembreteAlvo.pessoa,
+                                dose: lembreteAlvo.dose,
+                                dataHora,
+                            }),
+                    },
+                ]);
+            }
         } catch (erro) {
             console.error('Erro ao criar lembrete:', erro);
             Alert.alert('Erro', 'Não foi possível salvar o lembrete.');
@@ -1625,6 +1686,37 @@ export default function CalendarScreen({
                                             {formatarData(lemb.dataHora)} às {formatarHora(lemb.dataHora)}
                                             {lemb.dose ? ` • ${lemb.dose}` : ''}
                                         </Text>
+
+                                        <Pressable
+                                            onPress={() =>
+                                                handleAbrirGoogleAgenda({
+                                                    vacina: lemb.vacina,
+                                                    pessoa: lemb.pessoa,
+                                                    dose: lemb.dose,
+                                                    dataHora: lemb.dataHora,
+                                                })
+                                            }
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`Adicionar ${lemb.vacina} ao Google Agenda`}
+                                            style={[
+                                                styles.remindButton,
+                                                {
+                                                    backgroundColor: palette.mint,
+                                                    borderColor: palette.primarySolid,
+                                                    borderWidth: palette.borderWidth,
+                                                },
+                                            ]}
+                                        >
+                                            <CalendarPlus size={15} color={palette.ink} />
+                                            <Text
+                                                style={[
+                                                    styles.remindButtonText,
+                                                    { color: palette.ink, fontSize: fs(13) },
+                                                ]}
+                                            >
+                                                Adicionar ao Google Agenda
+                                            </Text>
+                                        </Pressable>
                                     </View>
                                 ))
                             )}
@@ -1836,6 +1928,94 @@ export default function CalendarScreen({
                                         />
                                     </View>
                                 </View>
+
+                                <Pressable
+                                    onPress={() => setAdicionarGoogleAgenda(atual => !atual)}
+                                    disabled={salvandoLembrete}
+                                    accessibilityRole="checkbox"
+                                    accessibilityState={{ checked: adicionarGoogleAgenda }}
+                                    accessibilityLabel="Adicionar ao Google Agenda"
+                                    style={({ pressed }) => [
+                                        styles.googleAgendaOption,
+                                        {
+                                            backgroundColor: adicionarGoogleAgenda
+                                                ? palette.mint
+                                                : palette.cardBg,
+                                            borderColor: adicionarGoogleAgenda
+                                                ? palette.primarySolid
+                                                : palette.border,
+                                            borderWidth: palette.isHighContrast ? 2 : 1.5,
+                                        },
+                                        pressed && { opacity: 0.85 },
+                                    ]}
+                                >
+                                    <View
+                                        style={[
+                                            styles.googleAgendaIconBox,
+                                            {
+                                                backgroundColor: adicionarGoogleAgenda
+                                                    ? palette.primary
+                                                    : palette.back,
+                                                borderColor: palette.border,
+                                                borderWidth: palette.isHighContrast ? 1.5 : 0,
+                                            },
+                                        ]}
+                                    >
+                                        <CalendarPlus
+                                            size={18}
+                                            color={
+                                                adicionarGoogleAgenda
+                                                    ? textoEmPrimary
+                                                    : palette.ink
+                                            }
+                                        />
+                                    </View>
+
+                                    <View style={{ flex: 1 }}>
+                                        <Text
+                                            style={[
+                                                styles.googleAgendaTitle,
+                                                { color: palette.ink, fontSize: fs(13) },
+                                            ]}
+                                        >
+                                            Adicionar ao Google Agenda
+                                        </Text>
+                                        <Text
+                                            style={[
+                                                styles.googleAgendaSubtitle,
+                                                {
+                                                    color: palette.muted,
+                                                    fontSize: fs(11),
+                                                    lineHeight: fs(16),
+                                                },
+                                            ]}
+                                        >
+                                            Abre o evento preenchido na agenda ao salvar
+                                        </Text>
+                                    </View>
+
+                                    <View
+                                        style={[
+                                            styles.googleAgendaCheck,
+                                            {
+                                                backgroundColor: adicionarGoogleAgenda
+                                                    ? palette.primary
+                                                    : 'transparent',
+                                                borderColor: adicionarGoogleAgenda
+                                                    ? palette.primary
+                                                    : palette.muted,
+                                            },
+                                        ]}
+                                    >
+                                        {adicionarGoogleAgenda && (
+                                            <Check
+                                                size={14}
+                                                color={textoEmPrimary}
+                                                strokeWidth={3}
+                                            />
+                                        )}
+                                    </View>
+                                </Pressable>
 
                                 <PrimaryButton
                                     label={salvandoLembrete ? 'Agendando...' : 'Salvar Lembrete'}
@@ -2191,6 +2371,35 @@ const styles = StyleSheet.create({
     dateTimeRow: {
         flexDirection: 'row',
         gap: 10,
+    },
+    googleAgendaOption: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        padding: 12,
+        borderRadius: 16,
+        marginTop: 12,
+    },
+    googleAgendaIconBox: {
+        width: 38,
+        height: 38,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    googleAgendaTitle: {
+        fontWeight: '700',
+    },
+    googleAgendaSubtitle: {
+        marginTop: 2,
+    },
+    googleAgendaCheck: {
+        width: 22,
+        height: 22,
+        borderRadius: 7,
+        borderWidth: 2,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     yearGrid: {
         flexDirection: 'row',

@@ -3,27 +3,30 @@ import { colors } from '../theme/colors';
 
 type Props = {
   onPress?: () => void;
+  loading?: boolean;
 };
 
-export function GoogleLoginButton({ onPress }: Props) {
+export function GoogleLoginButton({ onPress, loading = false }: Props) {
+  const desabilitado = !onPress || loading;
+
   return (
     <View style={styles.container}>
       <View style={styles.divider}>
         <View style={styles.line} />
-
         <Text style={styles.caption}>ou entre com</Text>
-
         <View style={styles.line} />
       </View>
 
-      {/* AUTH (Carol): conectar onPress ao fluxo de autenticação OAuth do Google. */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Continuar com Google"
-        accessibilityState={{ disabled: !onPress }}
-        disabled={!onPress}
+        accessibilityState={{ disabled: desabilitado }}
+        disabled={desabilitado}
         onPress={onPress}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        style={({ pressed }) => [
+          styles.button,
+          (pressed || loading) && styles.pressed,
+        ]}
       >
         <Image
           source={require('../../assets/images/logo google.png')}
@@ -31,7 +34,9 @@ export function GoogleLoginButton({ onPress }: Props) {
           resizeMode="contain"
           accessibilityLabel="Google"
         />
-        <Text style={styles.label}>Continuar com Google</Text>
+        <Text style={styles.label}>
+          {loading ? 'Conectando com Google...' : 'Continuar com Google'}
+        </Text>
       </Pressable>
     </View>
   );
@@ -90,3 +95,4 @@ const styles = StyleSheet.create({
     height: 20,
   },
 });
+
