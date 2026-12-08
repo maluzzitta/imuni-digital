@@ -1,185 +1,344 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { BackHandler, Platform } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+
+import { auth } from './src/services/firebaseConfig';
+import {
+  AcessibilidadeProvider,
+  useAcessibilidade,
+} from './src/contexts/AcessibilidadeContext';
+import {
+  PerfilAtivoProvider,
+  usePerfilAtivo,
+} from './src/contexts/PerfilAtivoContext';
+import { MenuContaModal } from './src/components/MenuContaModal';
+
 import AuthScreen from './src/screens/AuthScreen';
 import RegistroScreen from './src/screens/RegistroScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
-import PerfilScreen from './src/screens/PerfilScreen';
+import PerfilScreen from './src/screens/ProfileScreen';
 import DependentesScreen from './src/screens/DependentesScreen';
-import CalendarioScreen from './src/screens/CalendarioScreen';
+import CalendarioScreen, {
+  type AbaCalendario,
+} from './src/screens/CalendarScreen';
 import VacinasScreen from './src/screens/VacinaScreen';
-import CadastroDependenteScreen from './src/screens/CadastroDependenteScreen';
-import PerfilDependenteScreen from './src/screens/PerfilDependenteScreen';
-import AlertasScreen from './src/screens/AlertasScreen';
 import HistoricoScreen from './src/screens/HistoricoScreen';
 
-import type { DependenteSelecionado } from './src/screens/PerfilDependenteScreen';
+type TelaApp =
+  | 'auth'
+  | 'registro'
+  | 'registro-manual'
+  | 'dashboard'
+  | 'perfil'
+  | 'dependentes'
+  | 'calendario'
+  | 'vacinas'
+  | 'historico';
 
-export default function App() {
-  // controla qual tela está visível ('auth', 'registro', 'dashboard')
-  const [telaAtual, setTelaAtual] = useState<'auth' | 'registro' | 'dashboard' | 'perfil' | 'dependentes' | 'calendario' | 'vacinas' | 'cadastroDependente' | 'perfilDependente' | 'alertas' | 'historico'>('auth');
+function AppContent() {
+  const { voltarParaUsuario } = usePerfilAtivo();
+  const { palette } = useAcessibilidade();
 
-  // controla se o botão de "a seus registros" aparece no dashboard ou não
+  const [telaAtual, setTelaAtual] = useState<TelaApp>('auth');
+  const [autenticado, setAutenticado] = useState(false);
   const [mostrarConvite, setMostrarConvite] = useState(true);
+  const [origemRegistro, setOrigemRegistro] = useState<'auth' | 'dashboard'>('auth');
+  const [registrouManualNoFluxo, setRegistrouManualNoFluxo] = useState(false);
+  const [abaCalendario, setAbaCalendario] = useState<AbaCalendario>('calendario');
+  const [menuContaAberto, setMenuContaAberto] = useState(false);
 
-  // Guarda a pessoa escolhida antes de abrir a página individual.
-  const [dependenteSelecionado, setDependenteSelecionado] =
-    useState<DependenteSelecionado | null>(null);
+  // Garante que qualquer encerramento de sessão no Firebase invalide acesso às rotas protegidas
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, user => {
+      if (!user) {
+        setAutenticado(false);
+        setMenuContaAberto(false);
+        setTelaAtual('auth');
+      }
+    });
+    return () => unsub();
+  }, []);
 
-  // cenário 1: quando o login dá certo (entra direto no dashboard com convite)
+  // Impede retorno às páginas protegidas pelo botão Voltar do navegador após logout
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const win = globalThis as any;
+    if (!win?.window || !win?.history) return;
+
+    const handlePopState = () => {
+      if (!autenticado || !auth.currentUser) {
+        setTelaAtual('auth');
+        win.history.replaceState({ tela: 'auth' }, '', win.location.pathname);
+        win.history.pushState({ tela: 'auth' }, '', win.location.pathname);
+      }
+    };
+
+    win.window.addEventListener('popstate', handlePopState);
+    return () => win.window.removeEventListener('popstate', handlePopState);
+  }, [autenticado]);
+
+  // Controla botão físico Voltar do Android
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (telaAtual === 'registro-manual') {
+        setTelaAtual('registro');
+        return true;
+      }
+      if (!autenticado || telaAtual === 'auth') {
+        return true;
+      }
+      if (telaAtual !== 'dashboard') {
+        setTelaAtual('dashboard');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [autenticado, telaAtual]);
+
+  const abrirCalendario = (aba: AbaCalendario = 'calendario') => {
+    setAbaCalendario(aba);
+    setTelaAtual('calendario');
+  };
+
   const handleLoginSucesso = () => {
-    setMostrarConvite(true);
+    voltarParaUsuario();
+    setAutenticado(true);
     setTelaAtual('dashboard');
   };
 
-  // cenário 2: quando o cadastro dá certo (vai para a tela de escanear a caderneta)
   const handleCadastroSucesso = () => {
-    // AUTH/BANCO (Carol): criar a conta e salvar o perfil antes de avançar para o registro.
+    voltarParaUsuario();
+    setAutenticado(false);
+    setOrigemRegistro('auth');
+    setRegistrouManualNoFluxo(false);
     setTelaAtual('registro');
   };
 
-  // cenário 3:  sai da tela de registro para o dashboard (lógica do botão)
+  const handleConcluirEtapaCadastro = async (registrouVacinas: boolean) => {
+    setMostrarConvite(!registrouVacinas);
+    setAutenticado(false);
+    setRegistrouManualNoFluxo(false);
+    voltarParaUsuario();
+    try {
+      await signOut(auth);
+    } catch (erro) {
+      console.error('Erro ao encerrar sessão temporária de cadastro:', erro);
+    }
+    setTelaAtual('auth');
+  };
+
+  const handleLogout = async () => {
+    setMenuContaAberto(false);
+    setAutenticado(false);
+    setRegistrouManualNoFluxo(false);
+    voltarParaUsuario();
+    setTelaAtual('auth');
+
+    try {
+      await signOut(auth);
+    } catch (erro) {
+      console.error('Erro ao encerrar sessão:', erro);
+    }
+
+    if (Platform.OS === 'web') {
+      const win = globalThis as any;
+      if (win?.history && win?.location) {
+        win.history.replaceState({ tela: 'auth' }, '', win.location.pathname);
+        win.history.pushState({ tela: 'auth' }, '', win.location.pathname);
+      }
+    }
+  };
+
   const handleIrParaDashboard = (comConvite: boolean) => {
+    if (!autenticado || !auth.currentUser) {
+      setTelaAtual('auth');
+      return;
+    }
     setMostrarConvite(comConvite);
+    setRegistrouManualNoFluxo(false);
     setTelaAtual('dashboard');
   };
 
-  // renderização
-  if (telaAtual === 'auth') {
-    return (
-      <AuthScreen
-        onLoginSucesso={handleLoginSucesso}
-        onCadastroSucesso={handleCadastroSucesso}
-      />
-    );
-  }
-
-  if (telaAtual === 'registro') {
-    return (
-      <RegistroScreen
-        onVoltar={() => setTelaAtual('auth')}
-        onIrParaDashboard={handleIrParaDashboard}
-      />
-    );
-  }
-
-  if (telaAtual === 'dashboard') {
-    return (
-      <DashboardScreen
-        mostrarConviteRegistro={mostrarConvite}
-        onRegistrarVacinas={() => setTelaAtual('registro')}
-        onAbrirPerfil={() => setTelaAtual('perfil')}
-        onAbrirDependentes={() => setTelaAtual('dependentes')}
-        onAbrirCalendario={() => setTelaAtual('calendario')}
-        onAdicionarDependente={() => setTelaAtual('cadastroDependente')}
-        onAbrirDependente={dependente => {
-          setDependenteSelecionado(dependente);
-          setTelaAtual('perfilDependente');
-        }}
-        onAbrirAlertas={() => setTelaAtual('alertas')}
-        onAbrirHistorico={() => setTelaAtual('historico')}
-      />
-    );
-  }
-
-  if (telaAtual === 'perfil') {
-    return (
-        <PerfilScreen
-            onInicio={() => setTelaAtual('dashboard')}
-            onAbrirDependentes={() => setTelaAtual('dependentes')}
-            onAbrirCalendario={() => setTelaAtual('calendario')}
-            onAbrirHistorico={() => setTelaAtual('historico')}
-        />
-    );
-  }
-
-  if (telaAtual === 'dependentes') {
+  function renderizarTela() {
+    if (telaAtual === 'auth') {
       return (
-          <DependentesScreen
-              onInicio={() => setTelaAtual('dashboard')}
-              onAbrirPerfil={() => setTelaAtual('perfil')}
-              onAbrirCalendario={() => setTelaAtual('calendario')}
-              onAdicionarDependente={() => setTelaAtual('cadastroDependente')}
-              onAbrirDependente={dependente => {
-                setDependenteSelecionado(dependente);
-                setTelaAtual('perfilDependente');
-              }}
-              onAbrirHistorico={() => setTelaAtual('historico')}
-          />
+        <AuthScreen
+          modoInicial="login"
+          onLoginSucesso={handleLoginSucesso}
+          onCadastroSucesso={handleCadastroSucesso}
+        />
       );
-  }
+    }
 
-  if (telaAtual === 'calendario') {
-    return (
-        <CalendarioScreen
-            onInicio={() => setTelaAtual('dashboard')}
-            onAbrirPerfil={() => setTelaAtual('perfil')}
-            onAbrirDependentes={() => setTelaAtual('dependentes')}
-            onAbrirHistorico={() => setTelaAtual('historico')}
+    if (telaAtual === 'registro') {
+      const veioDoCadastro = origemRegistro === 'auth';
+      return (
+        <RegistroScreen
+          origemCadastro={veioDoCadastro}
+          registrouManual={registrouManualNoFluxo}
+          onVoltar={() => {
+            if (veioDoCadastro) {
+              handleConcluirEtapaCadastro(registrouManualNoFluxo);
+            } else {
+              setTelaAtual('dashboard');
+            }
+          }}
+          onConcluirCadastro={handleConcluirEtapaCadastro}
+          onIrParaDashboard={handleIrParaDashboard}
+          onAbrirRegistroManual={() => setTelaAtual('registro-manual')}
         />
-    );
-  }
+      );
+    }
 
-  if (telaAtual === 'vacinas') {
-    // BANCO (Carol): passar onSalvar para gravar os dados enviados pelo formulário.
-    return (
+    if (telaAtual === 'registro-manual') {
+      if (!auth.currentUser) {
+        return (
+          <AuthScreen
+            modoInicial="login"
+            onLoginSucesso={handleLoginSucesso}
+            onCadastroSucesso={handleCadastroSucesso}
+          />
+        );
+      }
+
+      return (
         <VacinasScreen
-            onInicio={() => setTelaAtual('dashboard')}
-            onAbrirCalendario={() => setTelaAtual('calendario')}
-            onAbrirDependentes={() => setTelaAtual('dependentes')}
-            onAbrirPerfil={() => setTelaAtual('perfil')}
-            onAbrirHistorico={() => setTelaAtual('historico')}
+          modoCadastro
+          onVoltar={() => setTelaAtual('registro')}
+          onSalvar={() => {
+            setRegistrouManualNoFluxo(true);
+            setTelaAtual('registro');
+          }}
+          onInicio={() =>
+            setTelaAtual(origemRegistro === 'auth' ? 'registro' : 'dashboard')
+          }
+          onAbrirCalendario={() => abrirCalendario('calendario')}
+          onAbrirDependentes={() => setTelaAtual('dependentes')}
+          onAbrirPerfil={() => setMenuContaAberto(true)}
+          onAbrirHistorico={() => setTelaAtual('historico')}
         />
-    );
+      );
+    }
+
+    // Guarda de acesso: nenhuma tela interna abre sem login válido
+    if (!autenticado || !auth.currentUser) {
+      return (
+        <AuthScreen
+          modoInicial="login"
+          onLoginSucesso={handleLoginSucesso}
+          onCadastroSucesso={handleCadastroSucesso}
+        />
+      );
+    }
+
+    if (telaAtual === 'dashboard') {
+      return (
+        <DashboardScreen
+          mostrarConviteRegistro={mostrarConvite}
+          onRegistrarVacinas={() => {
+            setOrigemRegistro('dashboard');
+            setRegistrouManualNoFluxo(false);
+            setTelaAtual('registro');
+          }}
+          onAbrirPerfil={() => setMenuContaAberto(true)}
+          onAbrirDependentes={() => setTelaAtual('dependentes')}
+          onAbrirCalendario={() => abrirCalendario('calendario')}
+          onAbrirLembretes={() => abrirCalendario('lembretes')}
+          onAbrirVacinas={() => setTelaAtual('vacinas')}
+          onAbrirHistorico={() => setTelaAtual('historico')}
+        />
+      );
+    }
+
+    if (telaAtual === 'perfil') {
+      return (
+        <PerfilScreen
+          onInicio={() => setTelaAtual('dashboard')}
+          onAbrirDependentes={() => setTelaAtual('dependentes')}
+          onAbrirCalendario={() => abrirCalendario('calendario')}
+          onAbrirVacinas={() => setTelaAtual('vacinas')}
+          onAbrirHistorico={() => setTelaAtual('historico')}
+        />
+      );
+    }
+
+    if (telaAtual === 'dependentes') {
+      return (
+        <DependentesScreen
+          onInicio={() => setTelaAtual('dashboard')}
+          onAbrirPerfil={() => setMenuContaAberto(true)}
+          onAbrirCalendario={() => abrirCalendario('calendario')}
+          onAbrirVacinas={() => setTelaAtual('vacinas')}
+          onAbrirHistorico={() => setTelaAtual('historico')}
+        />
+      );
+    }
+
+    if (telaAtual === 'calendario') {
+      return (
+        <CalendarioScreen
+          abaInicial={abaCalendario}
+          onInicio={() => setTelaAtual('dashboard')}
+          onAbrirPerfil={() => setMenuContaAberto(true)}
+          onAbrirDependentes={() => setTelaAtual('dependentes')}
+          onAbrirVacinas={() => setTelaAtual('vacinas')}
+          onAbrirHistorico={() => setTelaAtual('historico')}
+        />
+      );
+    }
+
+    if (telaAtual === 'vacinas') {
+      return (
+        <VacinasScreen
+          onInicio={() => setTelaAtual('dashboard')}
+          onAbrirCalendario={() => abrirCalendario('calendario')}
+          onAbrirDependentes={() => setTelaAtual('dependentes')}
+          onAbrirPerfil={() => setMenuContaAberto(true)}
+          onAbrirHistorico={() => setTelaAtual('historico')}
+        />
+      );
+    }
+
+    if (telaAtual === 'historico') {
+      return (
+        <HistoricoScreen
+          onInicio={() => setTelaAtual('dashboard')}
+          onAbrirPerfil={() => setMenuContaAberto(true)}
+          onAbrirDependentes={() => setTelaAtual('dependentes')}
+          onAbrirCalendario={() => abrirCalendario('calendario')}
+          onAbrirVacinas={() => setTelaAtual('vacinas')}
+        />
+      );
+    }
+
+    return null;
   }
 
-  if (telaAtual === 'cadastroDependente') {
-    // BANCO (Carol): passar onSalvar para persistir o cadastro do dependente.
-    return (
-        <CadastroDependenteScreen
-            onInicio={() => setTelaAtual('dashboard')}
-            onAbrirCalendario={() => setTelaAtual('calendario')}
-            onAbrirHistorico={() => setTelaAtual('historico')}
-            onAbrirDependentes={() => setTelaAtual('dependentes')}
-            onAbrirPerfil={() => setTelaAtual('perfil')}
-        />
-    );
-  }
+  return (
+    <>
+      <StatusBar style={palette.isDark ? 'light' : 'dark'} />
+      {renderizarTela()}
 
-  if (telaAtual === 'perfilDependente' && dependenteSelecionado) {
-    // BANCO (Carol): buscar o total de vacinas deste dependente em vez do número de exemplo.
-    return (
-        <PerfilDependenteScreen
-            key={dependenteSelecionado.id}
-            dependente={dependenteSelecionado}
-            onVoltar={() => setTelaAtual('dependentes')}
-            onInicio={() => setTelaAtual('dashboard')}
-            onAbrirCalendario={() => setTelaAtual('calendario')}
-            onAbrirVacinas={() => setTelaAtual('vacinas')}
-            onAbrirPerfil={() => setTelaAtual('perfil')}
-            totalVacinas={8} // Número fictício para testar o layout.
-        />
-    );
-  }
-
-  if (telaAtual === 'alertas') {
-    // BANCO (Carol): buscar o histórico e enviá-lo pela propriedade notificacoes.
-    return (
-        <AlertasScreen
-            onInicio={() => setTelaAtual('dashboard')}
-            onAbrirPerfil={() => setTelaAtual('perfil')}
-            onAbrirCalendario={() => setTelaAtual('calendario')}
-            onAbrirVacinas={() => setTelaAtual('vacinas')}
-            onAbrirDependentes={() => setTelaAtual('dependentes')}
-        />
-    );
-  }
-
-  if (telaAtual === 'historico') {
-    return (
-      <HistoricoScreen
-        onVoltar={() => setTelaAtual('dashboard')}
+      <MenuContaModal
+        visible={menuContaAberto && autenticado}
+        onClose={() => setMenuContaAberto(false)}
+        onMeuPerfil={() => setTelaAtual('perfil')}
+        onGerenciarDependentes={() => setTelaAtual('dependentes')}
+        onSair={handleLogout}
       />
-    );
-  }
+    </>
+  );
+}
 
-  return null;
+export default function App() {
+  return (
+    <AcessibilidadeProvider>
+      <PerfilAtivoProvider>
+        <AppContent />
+      </PerfilAtivoProvider>
+    </AcessibilidadeProvider>
+  );
 }
