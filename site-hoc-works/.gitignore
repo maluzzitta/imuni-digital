@@ -1,0 +1,8 @@
+/hocworks-db.php
+/htdocs/hocworks-db.php
+/htdocs/_private/hocworks-db.php
+/.deploy/
+.env
+.env.*
+!.env.example
+/htdocs/files for your website should be uploaded here!
